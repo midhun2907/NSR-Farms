@@ -92,7 +92,7 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
       .replace(/[^ -~]/g, ' ');
 
   const escapePdfText = (str) =>
-    sanitizeAscii(str).replace(/\/g, '\\').replace(/\(/g, '\(').replace(/\)/g, '\)');
+    sanitizeAscii(str).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 
   const lines = [];
   lines.push(`NSR FARMS - ${sanitizeAscii(title).toUpperCase()}`);

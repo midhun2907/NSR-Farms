@@ -153,8 +153,7 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
     streamOps.push(`(Page ${pageIdx + 1} of ${pages.length} - NSR Farms Digital Ledger) Tj`);
     streamOps.push('ET');
 
-    const streamStr = streamOps.join('
-');
+    const streamStr = streamOps.join('\n');
     const contentId = addObj(`<< /Length ${streamStr.length} >>
 stream
 ${streamStr}

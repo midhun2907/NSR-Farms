@@ -14,7 +14,7 @@ import {
 } from './supabaseClient.js';
 
 // ============================================================================
-// UTILITY & FINANCIAL YEAR (JUNE - MAY) HELPERS
+// UTILITY, INDIAN NUMBER FORMATTING & FINANCIAL YEAR (JUNE - MAY) HELPERS
 // ============================================================================
 const getTodayISO = () => {
   const d = new Date();
@@ -48,6 +48,32 @@ const formatCurrency = (val) => {
 const formatPdfCurrency = (val) => {
   const num = Number(val) || 0;
   return 'Rs. ' + num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+};
+
+// Indian comma-separated input helpers (e.g., 300000 -> "3,00,000")
+const formatIndianInput = (val, allowDecimal = false) => {
+  if (val === '' || val === null || val === undefined) return '';
+  const raw = String(val).replace(/,/g, '');
+  if (!raw) return '';
+  if (allowDecimal) {
+    const parts = raw.split('.');
+    const intDigits = parts[0].replace(/\D/g, '');
+    const formattedInt = intDigits ? Number(intDigits).toLocaleString('en-IN') : parts[0] === '' && parts.length > 1 ? '0' : '';
+    if (parts.length > 1) {
+      const decDigits = parts[1].replace(/\D/g, '').slice(0, 2);
+      return `${formattedInt}.${decDigits}`;
+    }
+    return formattedInt;
+  }
+  const digits = raw.replace(/\D/g, '');
+  return digits ? Number(digits).toLocaleString('en-IN') : '';
+};
+
+const parseIndianNumber = (val) => {
+  if (val === '' || val === null || val === undefined) return 0;
+  const cleaned = String(val).replace(/,/g, '').trim();
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : 0;
 };
 
 const addOneYear = (dateStr) => {
@@ -97,9 +123,8 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
   const pageWidth = 595;
   const pageHeight = 842;
   const marginX = 32;
-  const contentWidth = pageWidth - marginX * 2; // 531 pt
+  const contentWidth = pageWidth - marginX * 2;
 
-  // Compute proportional column widths based on header & cell content lengths
   const rawWeights = columns.map((col, cIdx) => {
     const headerLen = sanitizeAscii(col).length;
     const maxCellLen = rows.reduce((mx, r) => Math.max(mx, sanitizeAscii(r[cIdx]).length), 0);
@@ -122,7 +147,6 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
     return clean.slice(0, Math.max(1, maxChars - 2)) + '..';
   };
 
-  // Word-wrap long cell text across up to 2 lines so fields & categories are never cut off
   const wrapCellLines = (text, widthPt, fontSize = 8) => {
     const clean = sanitizeAscii(text).trim();
     if (!clean) return ['-'];
@@ -172,15 +196,12 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
   pageChunks.forEach((chunk, pageIdx) => {
     const ops = [];
 
-    // 1. Top Emerald Header Banner
-    ops.push('0.024 0.373 0.275 rg'); // #065f46 Deep Emerald
+    ops.push('0.024 0.373 0.275 rg');
     ops.push(`${marginX} ${pageHeight - 84} ${contentWidth} 52 re f`);
 
-    // Gold accent stripe under header
-    ops.push('0.851 0.467 0.024 rg'); // #d97706 Amber Gold
+    ops.push('0.851 0.467 0.024 rg');
     ops.push(`${marginX} ${pageHeight - 87} ${contentWidth} 3 re f`);
 
-    // Header Title & Brand Subtitle in White
     ops.push('1 1 1 rg');
     ops.push('BT');
     ops.push('/F2 13 Tf');
@@ -195,12 +216,11 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
     ops.push(`(NSR FARMS DIGITAL LEDGER  |  Generated: ${escapePdfText(formatDateDisplay(getTodayISO()))}) Tj`);
     ops.push('ET');
 
-    // 2. Filter Subtitle & Summary Box
     let cursorY = pageHeight - 102;
     if (subtitle || summary) {
       const boxHeight = subtitle && summary ? 42 : 26;
-      ops.push('0.945 0.961 0.976 rg'); // #f1f5f9 Slate-100 fill
-      ops.push('0.796 0.835 0.882 RG'); // #cbd5e1 Slate-300 border
+      ops.push('0.945 0.961 0.976 rg');
+      ops.push('0.796 0.835 0.882 RG');
       ops.push('0.7 w');
       ops.push(`${marginX} ${cursorY - boxHeight} ${contentWidth} ${boxHeight} re B`);
 
@@ -217,9 +237,8 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
       cursorY -= boxHeight + 12;
     }
 
-    // 3. Styled Table Header Row
     const headerHeight = 26;
-    ops.push('0.075 0.306 0.290 rg'); // #134e4a Dark Teal-Emerald
+    ops.push('0.075 0.306 0.290 rg');
     ops.push(`${marginX} ${cursorY - headerHeight} ${contentWidth} ${headerHeight} re f`);
 
     let colX = marginX;
@@ -237,7 +256,6 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
     });
     cursorY -= headerHeight;
 
-    // 4. Table Data Rows with Zebra Striping, Borders & Status Colors
     if (chunk.length === 0) {
       const emptyH = 30;
       ops.push('0.98 0.99 1 rg');
@@ -253,9 +271,8 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
         const maxLines = Math.max(1, ...wrappedPerCol.map((arr) => arr.length));
         const rowHeight = maxLines === 1 ? 23 : 32;
 
-        // Alternating row background fill
         if (rIdx % 2 === 1) {
-          ops.push('0.965 0.980 0.973 rg'); // Subtle mint tint
+          ops.push('0.965 0.980 0.973 rg');
         } else {
           ops.push('1 1 1 rg');
         }
@@ -270,25 +287,23 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
           const colLower = String(col).toLowerCase();
           const rawVal = String(rowCells[cIdx] ?? '').trim();
 
-          // Vertical column divider
           if (cIdx > 0) {
             ops.push('0.86 0.89 0.92 RG');
             ops.push('0.4 w');
             ops.push(`${cellX} ${cursorY - rowHeight} m ${cellX} ${cursorY} l S`);
           }
 
-          // Color & font styling per column semantics
           let fontRef = '/F1';
-          let rgb = '0.12 0.16 0.23'; // Slate-800
+          let rgb = '0.12 0.16 0.23';
           if (colLower.includes('total') || colLower.includes('amount')) {
             fontRef = '/F2';
-            rgb = '0.024 0.373 0.275'; // Emerald-800
+            rgb = '0.024 0.373 0.275';
           } else if (colLower.includes('status')) {
             fontRef = '/F2';
             if (rawVal.toLowerCase() === 'paid' || rawVal.toLowerCase() === 'received') {
-              rgb = '0.020 0.471 0.341'; // Green
+              rgb = '0.020 0.471 0.341';
             } else if (rawVal.toLowerCase() === 'pending') {
-              rgb = '0.706 0.325 0.035'; // Amber-700
+              rgb = '0.706 0.325 0.035';
             }
           }
 
@@ -305,7 +320,6 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
       });
     }
 
-    // 5. Footer Bar
     ops.push('0.82 0.86 0.90 RG');
     ops.push('0.5 w');
     ops.push(`${marginX} 42 m ${marginX + contentWidth} 42 l S`);
@@ -708,7 +722,6 @@ export default function App() {
   const isHydratingRef = useRef(Boolean(supabase));
   const prevIdsRef = useRef({ wages: [], cocoa: [], expenses: [], employees: [], contracts: [] });
 
-  // Hydrate from Supabase on startup if configured
   useEffect(() => {
     if (!supabase) return;
     let active = true;
@@ -797,7 +810,6 @@ export default function App() {
     contracts,
   ]);
 
-  // Push local changes to Supabase automatically
   useEffect(() => {
     if (!supabase || isHydratingRef.current) return;
     const timer = setTimeout(async () => {
@@ -1327,7 +1339,7 @@ function DashboardView({
         >
           <p className="text-[11px] text-emerald-200 font-medium">Cocoa Sales ({selectedFY})</p>
           <p className="text-lg font-extrabold mt-0.5">{formatCurrency(totalCocoaRevenue)}</p>
-          <p className="text-[11px] text-emerald-300 mt-1">{totalCocoaKgs.toLocaleString()} Kgs Sold</p>
+          <p className="text-[11px] text-emerald-300 mt-1">{totalCocoaKgs.toLocaleString('en-IN')} Kgs Sold</p>
         </div>
 
         <div
@@ -1481,20 +1493,21 @@ function DailyWagesView({
   onOpenPdf,
 }) {
   const [editingId, setEditingId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [date, setDate] = useState(today);
   const [status, setStatus] = useState('Pending');
 
   const [menField, setMenField] = useState('');
-  const [menCount, setMenCount] = useState(0);
+  const [menCount, setMenCount] = useState('0');
   const [menDesc, setMenDesc] = useState('');
   const [menCategory, setMenCategory] = useState(categories[0] || 'Harvesting');
-  const [menRate, setMenRate] = useState(600);
+  const [menRate, setMenRate] = useState('600');
 
   const [womenField, setWomenField] = useState('');
-  const [womenCount, setWomenCount] = useState(0);
+  const [womenCount, setWomenCount] = useState('0');
   const [womenDesc, setWomenDesc] = useState('');
   const [womenCategory, setWomenCategory] = useState(categories[1] || categories[0] || 'Pod Breaking');
-  const [womenRate, setWomenRate] = useState(400);
+  const [womenRate, setWomenRate] = useState('400');
 
   const [addingFieldTarget, setAddingFieldTarget] = useState(null);
   const [newFieldText, setNewFieldText] = useState('');
@@ -1506,8 +1519,8 @@ function DailyWagesView({
   const [filterField, setFilterField] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
 
-  const menTotal = (Number(menCount) || 0) * (Number(menRate) || 0);
-  const womenTotal = (Number(womenCount) || 0) * (Number(womenRate) || 0);
+  const menTotal = parseIndianNumber(menCount) * parseIndianNumber(menRate);
+  const womenTotal = parseIndianNumber(womenCount) * parseIndianNumber(womenRate);
   const grandTotal = menTotal + womenTotal;
 
   const resetForm = () => {
@@ -1515,15 +1528,15 @@ function DailyWagesView({
     setDate(today);
     setStatus('Pending');
     setMenField('');
-    setMenCount(0);
+    setMenCount('0');
     setMenDesc('');
     setMenCategory(categories[0] || 'Harvesting');
-    setMenRate(600);
+    setMenRate('600');
     setWomenField('');
-    setWomenCount(0);
+    setWomenCount('0');
     setWomenDesc('');
     setWomenCategory(categories[1] || categories[0] || 'Pod Breaking');
-    setWomenRate(400);
+    setWomenRate('400');
     setErrorMsg('');
   };
 
@@ -1559,8 +1572,8 @@ function DailyWagesView({
       return;
     }
 
-    const mCnt = Number(menCount) || 0;
-    const wCnt = Number(womenCount) || 0;
+    const mCnt = parseIndianNumber(menCount);
+    const wCnt = parseIndianNumber(womenCount);
     if (mCnt <= 0 && wCnt <= 0) {
       setErrorMsg('Enter at least 1 Male or Female worker count.');
       return;
@@ -1583,12 +1596,12 @@ function DailyWagesView({
       menCount: mCnt,
       menDesc: mCnt > 0 ? menDesc.trim() : '',
       menCategory,
-      menRate: Number(menRate) || 0,
+      menRate: parseIndianNumber(menRate),
       womenField: wCnt > 0 ? womenField : '',
       womenCount: wCnt,
       womenDesc: wCnt > 0 ? womenDesc.trim() : '',
       womenCategory,
-      womenRate: Number(womenRate) || 0,
+      womenRate: parseIndianNumber(womenRate),
       status,
     };
 
@@ -1605,15 +1618,15 @@ function DailyWagesView({
     setDate(item.date);
     setStatus(item.status);
     setMenField(item.menField || '');
-    setMenCount(item.menCount);
+    setMenCount(formatIndianInput(item.menCount));
     setMenDesc(item.menDesc);
     setMenCategory(item.menCategory);
-    setMenRate(item.menRate);
+    setMenRate(formatIndianInput(item.menRate));
     setWomenField(item.womenField || '');
-    setWomenCount(item.womenCount);
+    setWomenCount(formatIndianInput(item.womenCount));
     setWomenDesc(item.womenDesc);
     setWomenCategory(item.womenCategory);
-    setWomenRate(item.womenRate);
+    setWomenRate(formatIndianInput(item.womenRate));
     setErrorMsg('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -1811,7 +1824,7 @@ function DailyWagesView({
                 value={menField}
                 onChange={(e) => setMenField(e.target.value)}
                 className={`w-full px-2.5 py-2 rounded-xl border text-xs font-semibold bg-white ${
-                  Number(menCount) > 0 && !menField ? 'border-rose-400 bg-rose-50/30' : 'border-sky-200'
+                  parseIndianNumber(menCount) > 0 && !menField ? 'border-rose-400 bg-rose-50/30' : 'border-sky-200'
                 }`}
               >
                 <option value="">-- Select Field for Men (Required) * --</option>
@@ -1828,10 +1841,10 @@ function DailyWagesView({
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">No. of Men</label>
               <input
-                type="number"
-                min="0"
+                type="text"
+                inputMode="numeric"
                 value={menCount}
-                onChange={(e) => setMenCount(e.target.value)}
+                onChange={(e) => setMenCount(formatIndianInput(e.target.value))}
                 className="w-full px-2.5 py-2 rounded-xl border border-sky-200 text-xs font-bold bg-white"
               />
             </div>
@@ -1840,10 +1853,10 @@ function DailyWagesView({
                 Wage / Man (₹)
               </label>
               <input
-                type="number"
-                min="0"
+                type="text"
+                inputMode="numeric"
                 value={menRate}
-                onChange={(e) => setMenRate(e.target.value)}
+                onChange={(e) => setMenRate(formatIndianInput(e.target.value))}
                 className="w-full px-2.5 py-2 rounded-xl border border-sky-200 text-xs font-bold bg-white"
               />
             </div>
@@ -1958,7 +1971,7 @@ function DailyWagesView({
                 value={womenField}
                 onChange={(e) => setWomenField(e.target.value)}
                 className={`w-full px-2.5 py-2 rounded-xl border text-xs font-semibold bg-white ${
-                  Number(womenCount) > 0 && !womenField
+                  parseIndianNumber(womenCount) > 0 && !womenField
                     ? 'border-rose-400 bg-rose-50/30'
                     : 'border-purple-200'
                 }`}
@@ -1977,10 +1990,10 @@ function DailyWagesView({
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">No. of Women</label>
               <input
-                type="number"
-                min="0"
+                type="text"
+                inputMode="numeric"
                 value={womenCount}
-                onChange={(e) => setWomenCount(e.target.value)}
+                onChange={(e) => setWomenCount(formatIndianInput(e.target.value))}
                 className="w-full px-2.5 py-2 rounded-xl border border-purple-200 text-xs font-bold bg-white"
               />
             </div>
@@ -1989,10 +2002,10 @@ function DailyWagesView({
                 Wage / Woman (₹)
               </label>
               <input
-                type="number"
-                min="0"
+                type="text"
+                inputMode="numeric"
                 value={womenRate}
-                onChange={(e) => setWomenRate(e.target.value)}
+                onChange={(e) => setWomenRate(formatIndianInput(e.target.value))}
                 className="w-full px-2.5 py-2 rounded-xl border border-purple-200 text-xs font-bold bg-white"
               />
             </div>
@@ -2177,7 +2190,7 @@ function DailyWagesView({
                       {w.status}
                     </button>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <span className="text-sm font-extrabold text-emerald-900">
                       {formatCurrency(dayTot)}
                     </span>
@@ -2190,6 +2203,28 @@ function DailyWagesView({
                         <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                       </svg>
                     </button>
+                    {confirmDeleteId === w.id ? (
+                      <button
+                        onClick={() => {
+                          setWages((prev) => prev.filter((item) => item.id !== w.id));
+                          if (editingId === w.id) resetForm();
+                          setConfirmDeleteId(null);
+                        }}
+                        className="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold"
+                      >
+                        Confirm
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmDeleteId(w.id)}
+                        className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600"
+                        title="Delete Entry"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -2197,7 +2232,7 @@ function DailyWagesView({
                   <div className="bg-sky-50/80 border border-sky-100 rounded-xl p-2 text-[11px]">
                     <div className="flex justify-between font-bold text-sky-900">
                       <span>
-                        Men: {w.menCount} × {formatCurrency(w.menRate)}
+                        Men: {w.menCount.toLocaleString('en-IN')} × {formatCurrency(w.menRate)}
                       </span>
                       <span>{formatCurrency(mTot)}</span>
                     </div>
@@ -2217,7 +2252,7 @@ function DailyWagesView({
                   <div className="bg-purple-50/80 border border-purple-100 rounded-xl p-2 text-[11px]">
                     <div className="flex justify-between font-bold text-purple-900">
                       <span>
-                        Women: {w.womenCount} × {formatCurrency(w.womenRate)}
+                        Women: {w.womenCount.toLocaleString('en-IN')} × {formatCurrency(w.womenRate)}
                       </span>
                       <span>{formatCurrency(wTot)}</span>
                     </div>
@@ -2255,6 +2290,7 @@ function CocoaSalesView({
   onOpenPdf,
 }) {
   const [editingId, setEditingId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [date, setDate] = useState(today);
   const [qtyKg, setQtyKg] = useState('');
   const [ratePerKg, setRatePerKg] = useState('');
@@ -2267,7 +2303,7 @@ function CocoaSalesView({
   const [filterSeller, setFilterSeller] = useState('ALL');
   const [errorMsg, setErrorMsg] = useState('');
 
-  const totalAmount = (Number(qtyKg) || 0) * (Number(ratePerKg) || 0);
+  const totalAmount = parseIndianNumber(qtyKg) * parseIndianNumber(ratePerKg);
 
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
@@ -2308,7 +2344,9 @@ function CocoaSalesView({
       setErrorMsg('Please select a valid date (today or back-dated only).');
       return;
     }
-    if ((Number(qtyKg) || 0) <= 0 || (Number(ratePerKg) || 0) <= 0) {
+    const parsedQty = parseIndianNumber(qtyKg);
+    const parsedRate = parseIndianNumber(ratePerKg);
+    if (parsedQty <= 0 || parsedRate <= 0) {
       setErrorMsg('Quantity (Kgs) and Rate per Kg must be greater than zero.');
       return;
     }
@@ -2324,8 +2362,8 @@ function CocoaSalesView({
     const payload = {
       id: editingId || `c-${Date.now()}`,
       date,
-      qtyKg: Number(qtyKg),
-      ratePerKg: Number(ratePerKg),
+      qtyKg: parsedQty,
+      ratePerKg: parsedRate,
       seller,
       notes: notes.trim(),
       image,
@@ -2342,8 +2380,8 @@ function CocoaSalesView({
   const handleEdit = (item) => {
     setEditingId(item.id);
     setDate(item.date);
-    setQtyKg(item.qtyKg);
-    setRatePerKg(item.ratePerKg);
+    setQtyKg(formatIndianInput(item.qtyKg, true));
+    setRatePerKg(formatIndianInput(item.ratePerKg, true));
     setSeller(item.seller);
     setNotes(item.notes || '');
     setImage(item.image || '');
@@ -2376,12 +2414,12 @@ function CocoaSalesView({
       filename: `NSR_Farms_Cocoa_Sales_${selectedFY}_${filterSeller}.pdf`,
       title: `Cocoa Sale Ledger (${selectedFY})`,
       subtitle: `Seller Filter: ${filterSeller}`,
-      summary: `Total Quantity: ${sumKgs.toLocaleString()} Kgs | Total Revenue: ${formatPdfCurrency(sumAmt)}`,
+      summary: `Total Quantity: ${sumKgs.toLocaleString('en-IN')} Kgs | Total Revenue: ${formatPdfCurrency(sumAmt)}`,
       columns: ['Date', 'Seller', 'Qty (Kgs)', 'Rate/Kg', 'Total'],
       rows: filteredSales.map((s) => [
         formatDateDisplay(s.date),
         s.seller,
-        `${s.qtyKg} Kgs`,
+        `${s.qtyKg.toLocaleString('en-IN')} Kgs`,
         formatPdfCurrency(s.ratePerKg),
         formatPdfCurrency(s.qtyKg * s.ratePerKg),
       ]),
@@ -2437,12 +2475,11 @@ function CocoaSalesView({
               Quantity Sold (Kgs) *
             </label>
             <input
-              type="number"
-              step="0.01"
-              min="0"
-              placeholder="e.g. 420"
+              type="text"
+              inputMode="decimal"
+              placeholder="e.g. 1,420"
               value={qtyKg}
-              onChange={(e) => setQtyKg(e.target.value)}
+              onChange={(e) => setQtyKg(formatIndianInput(e.target.value, true))}
               className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold"
             />
           </div>
@@ -2451,12 +2488,11 @@ function CocoaSalesView({
               Rate per Kg (₹) *
             </label>
             <input
-              type="number"
-              step="0.01"
-              min="0"
+              type="text"
+              inputMode="decimal"
               placeholder="e.g. 580"
               value={ratePerKg}
-              onChange={(e) => setRatePerKg(e.target.value)}
+              onChange={(e) => setRatePerKg(formatIndianInput(e.target.value, true))}
               className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold"
             />
           </div>
@@ -2466,7 +2502,8 @@ function CocoaSalesView({
           <div>
             <p className="text-[11px] text-emerald-200">Auto-Calculated Sale Value</p>
             <p className="text-[10px] text-emerald-300">
-              {Number(qtyKg) || 0} Kgs × {formatCurrency(ratePerKg || 0)}/kg
+              {parseIndianNumber(qtyKg).toLocaleString('en-IN')} Kgs ×{' '}
+              {formatCurrency(parseIndianNumber(ratePerKg))}/kg
             </p>
           </div>
           <p className="text-lg font-extrabold text-amber-300">{formatCurrency(totalAmount)}</p>
@@ -2631,25 +2668,49 @@ function CocoaSalesView({
                 )}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <span className="text-[11px] font-bold text-slate-500">
                         {formatDateDisplay(s.date)}
                       </span>
                       <h4 className="text-xs font-extrabold text-slate-900 truncate">{s.seller}</h4>
                     </div>
-                    <button
-                      onClick={() => handleEdit(s)}
-                      className="p-1.5 rounded-lg bg-slate-100 text-slate-700"
-                      title="Edit Sale"
-                    >
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                      </svg>
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => handleEdit(s)}
+                        className="p-1.5 rounded-lg bg-slate-100 text-slate-700"
+                        title="Edit Sale"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                        </svg>
+                      </button>
+                      {confirmDeleteId === s.id ? (
+                        <button
+                          onClick={() => {
+                            setSales((prev) => prev.filter((item) => item.id !== s.id));
+                            if (editingId === s.id) resetForm();
+                            setConfirmDeleteId(null);
+                          }}
+                          className="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold"
+                        >
+                          Confirm
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmDeleteId(s.id)}
+                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600"
+                          title="Delete Sale"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="mt-1 flex items-center justify-between text-xs">
                     <span className="text-slate-600 font-semibold">
-                      {s.qtyKg} Kgs × {formatCurrency(s.ratePerKg)}
+                      {s.qtyKg.toLocaleString('en-IN')} Kgs × {formatCurrency(s.ratePerKg)}
                     </span>
                     <span className="font-extrabold text-emerald-800">{formatCurrency(total)}</span>
                   </div>
@@ -2758,7 +2819,8 @@ function ExpensesView({
       setErrorMsg('Please select an expense category.');
       return;
     }
-    if ((Number(amount) || 0) <= 0) {
+    const parsedAmt = parseIndianNumber(amount);
+    if (parsedAmt <= 0) {
       setErrorMsg('Amount must be greater than zero.');
       return;
     }
@@ -2770,7 +2832,7 @@ function ExpensesView({
       field: activeFolder === 'farm' ? field : '',
       category,
       description: description.trim(),
-      amount: Number(amount),
+      amount: parsedAmt,
       image,
     };
 
@@ -2795,7 +2857,7 @@ function ExpensesView({
     setField(item.field || '');
     setCategory(item.category);
     setDescription(item.description || '');
-    setAmount(item.amount);
+    setAmount(formatIndianInput(item.amount, true));
     setImage(item.image || '');
     setErrorMsg('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2924,12 +2986,11 @@ function ExpensesView({
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">Amount (₹) *</label>
             <input
-              type="number"
-              step="0.01"
-              min="0"
-              placeholder="e.g. 4500"
+              type="text"
+              inputMode="decimal"
+              placeholder="e.g. 1,45,000"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => setAmount(formatIndianInput(e.target.value, true))}
               className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold"
             />
           </div>
@@ -3213,6 +3274,8 @@ function ExpensesView({
 function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpenPdf }) {
   const [selectedEmpId, setSelectedEmpId] = useState(employees[0]?.id || null);
   const [showNewEmpForm, setShowNewEmpForm] = useState(false);
+  const [confirmDeleteEmpId, setConfirmDeleteEmpId] = useState(null);
+  const [confirmDeleteLogId, setConfirmDeleteLogId] = useState(null);
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -3237,7 +3300,8 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
 
   const handleOnboardEmployee = (e) => {
     e.preventDefault();
-    if (!name.trim() || !phone.trim() || !doj || !yearlySalary) return;
+    const parsedSalary = parseIndianNumber(yearlySalary);
+    if (!name.trim() || !phone.trim() || !doj || parsedSalary <= 0) return;
     const targetWa = sameWhatsapp ? phone.trim() : whatsappPhone.trim() || phone.trim();
     const newEmp = {
       id: `emp-${Date.now()}`,
@@ -3246,7 +3310,7 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
       sameWhatsapp,
       whatsappPhone: targetWa,
       doj,
-      yearlySalary: Number(yearlySalary),
+      yearlySalary: parsedSalary,
       role: role.trim() || 'Farm Staff',
       salaryLogs: [],
       absenceLogs: [],
@@ -3260,14 +3324,9 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
       title: 'Employee Onboarding Confirmation',
       recipientName: newEmp.name,
       phone: targetWa,
-      body: `Namaste ${newEmp.name},
-Welcome to NSR Farms Team!
-• Role: ${newEmp.role}
-• Date of Joining: ${formatDateDisplay(
+      body: `Namaste ${newEmp.name},\nWelcome to NSR Farms Team!\n• Role: ${newEmp.role}\n• Date of Joining: ${formatDateDisplay(
         doj
-      )}
-• 1-Year Tenure Valid Till: ${formatDateDisplay(expiry)}
-• Agreed Yearly Salary: ${formatCurrency(
+      )}\n• 1-Year Tenure Valid Till: ${formatDateDisplay(expiry)}\n• Agreed Yearly Salary: ${formatCurrency(
         newEmp.yearlySalary
       )}`,
     });
@@ -3280,13 +3339,21 @@ Welcome to NSR Farms Team!
     setRole('');
   };
 
+  const handleDeleteEmployeeFolder = (empId) => {
+    const remaining = employees.filter((e) => e.id !== empId);
+    setEmployees(remaining);
+    setSelectedEmpId(remaining[0]?.id || null);
+    setConfirmDeleteEmpId(null);
+  };
+
   const handleAddSalary = (e) => {
     e.preventDefault();
-    if (!selectedEmp || (Number(salAmount) || 0) <= 0) return;
+    const parsedAmt = parseIndianNumber(salAmount);
+    if (!selectedEmp || parsedAmt <= 0) return;
     const entry = {
       id: `sal-${Date.now()}`,
       date: salDate,
-      amount: Number(salAmount),
+      amount: parsedAmt,
       reason: salReason.trim() || 'Salary disbursal',
     };
     const updatedLogs = [entry, ...selectedEmp.salaryLogs];
@@ -3301,23 +3368,29 @@ Welcome to NSR Farms Team!
       title: 'Salary Payment Alert',
       recipientName: selectedEmp.name,
       phone: selectedEmp.whatsappPhone,
-      body: `Namaste ${selectedEmp.name},
-NSR Farms Salary Payment Recorded:
-• Date: ${formatDateDisplay(
+      body: `Namaste ${selectedEmp.name},\nNSR Farms Salary Payment Recorded:\n• Date: ${formatDateDisplay(
         salDate
-      )}
-• Amount Given: ${formatCurrency(entry.amount)}
-• Reason: ${
+      )}\n• Amount Given: ${formatCurrency(entry.amount)}\n• Reason: ${
         entry.reason
-      }
-• Total Paid in Tenure: ${formatCurrency(totalPaid)}
-• Remaining Yearly Balance: ${formatCurrency(
+      }\n• Total Paid in Tenure: ${formatCurrency(totalPaid)}\n• Remaining Yearly Balance: ${formatCurrency(
         remaining
       )}`,
     });
 
     setSalAmount('');
     setSalReason('');
+  };
+
+  const handleDeleteSalaryLog = (salId) => {
+    if (!selectedEmp) return;
+    setEmployees((prev) =>
+      prev.map((emp) =>
+        emp.id === selectedEmp.id
+          ? { ...emp, salaryLogs: emp.salaryLogs.filter((l) => l.id !== salId) }
+          : emp
+      )
+    );
+    setConfirmDeleteLogId(null);
   };
 
   const handleAddAbsence = (e) => {
@@ -3340,19 +3413,26 @@ NSR Farms Salary Payment Recorded:
       title: 'Absence Record Notification',
       recipientName: selectedEmp.name,
       phone: selectedEmp.whatsappPhone,
-      body: `Namaste ${selectedEmp.name},
-Your absence at NSR Farms has been logged:
-• First Absent Date: ${formatDateDisplay(
+      body: `Namaste ${selectedEmp.name},\nYour absence at NSR Farms has been logged:\n• First Absent Date: ${formatDateDisplay(
         firstAbsentDate
-      )}
-• Returned to Work: ${formatDateDisplay(
+      )}\n• Returned to Work: ${formatDateDisplay(
         returnDate
-      )}
-• Total Absent Days: ${days} day(s)
-• Reason: ${entry.reason}`,
+      )}\n• Total Absent Days: ${days} day(s)\n• Reason: ${entry.reason}`,
     });
 
     setAbsReason('');
+  };
+
+  const handleDeleteAbsenceLog = (absId) => {
+    if (!selectedEmp) return;
+    setEmployees((prev) =>
+      prev.map((emp) =>
+        emp.id === selectedEmp.id
+          ? { ...emp, absenceLogs: emp.absenceLogs.filter((a) => a.id !== absId) }
+          : emp
+      )
+    );
+    setConfirmDeleteLogId(null);
   };
 
   const handleRenewTenure = () => {
@@ -3367,8 +3447,7 @@ Your absence at NSR Farms has been logged:
       title: '1-Year Tenure Renewed',
       recipientName: selectedEmp.name,
       phone: selectedEmp.whatsappPhone,
-      body: `Namaste ${selectedEmp.name},
-Your NSR Farms employment tenure has been renewed for another year starting ${formatDateDisplay(
+      body: `Namaste ${selectedEmp.name},\nYour NSR Farms employment tenure has been renewed for another year starting ${formatDateDisplay(
         nextDoj
       )} through ${formatDateDisplay(addOneYear(nextDoj))}.`,
     });
@@ -3477,15 +3556,28 @@ Your NSR Farms employment tenure has been renewed for another year starting ${fo
                 Yearly Salary (₹) *
               </label>
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
                 required
-                min="1"
-                placeholder="e.g. 180000"
+                placeholder="e.g. 3,00,000"
                 value={yearlySalary}
-                onChange={(e) => setYearlySalary(e.target.value)}
+                onChange={(e) => setYearlySalary(formatIndianInput(e.target.value))}
                 className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              Role / Responsibility
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Orchard Supervisor"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs"
+            />
           </div>
 
           <button
@@ -3497,21 +3589,30 @@ Your NSR Farms employment tenure has been renewed for another year starting ${fo
         </form>
       )}
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {employees.map((emp) => (
-          <button
-            key={emp.id}
-            onClick={() => setSelectedEmpId(emp.id)}
-            className={`px-3.5 py-2 rounded-2xl text-xs font-bold whitespace-nowrap border transition-all ${
-              selectedEmp?.id === emp.id
-                ? 'bg-emerald-900 text-white border-emerald-900 shadow'
-                : 'bg-white text-slate-700 border-slate-200'
-            }`}
-          >
-            📁 {emp.name}
-          </button>
-        ))}
-      </div>
+      {employees.length === 0 ? (
+        <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 border border-slate-200">
+          No employee folders found. Tap <strong>+ Onboard Employee</strong> above to add one.
+        </div>
+      ) : (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {employees.map((emp) => (
+            <button
+              key={emp.id}
+              onClick={() => {
+                setSelectedEmpId(emp.id);
+                setConfirmDeleteEmpId(null);
+              }}
+              className={`px-3.5 py-2 rounded-2xl text-xs font-bold whitespace-nowrap border transition-all ${
+                selectedEmp?.id === emp.id
+                  ? 'bg-emerald-900 text-white border-emerald-900 shadow'
+                  : 'bg-white text-slate-700 border-slate-200'
+              }`}
+            >
+              📁 {emp.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {selectedEmp && (() => {
         const tenureEnd = addOneYear(selectedEmp.doj);
@@ -3524,22 +3625,42 @@ Your NSR Farms employment tenure has been renewed for another year starting ${fo
         return (
           <div className="space-y-3">
             <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-2.5">
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-base font-extrabold text-slate-900">{selectedEmp.name}</h3>
                   <p className="text-[11px] text-slate-500">{selectedEmp.role}</p>
                 </div>
-                <span
-                  className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
-                    isExpired
-                      ? 'bg-rose-100 text-rose-800'
-                      : daysLeft <= 30
-                      ? 'bg-amber-100 text-amber-800'
-                      : 'bg-emerald-100 text-emerald-800'
-                  }`}
-                >
-                  {isExpired ? 'Tenure Expired' : `${daysLeft} days left`}
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span
+                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                      isExpired
+                        ? 'bg-rose-100 text-rose-800'
+                        : daysLeft <= 30
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {isExpired ? 'Tenure Expired' : `${daysLeft} days left`}
+                  </span>
+                  {confirmDeleteEmpId === selectedEmp.id ? (
+                    <button
+                      onClick={() => handleDeleteEmployeeFolder(selectedEmp.id)}
+                      className="px-2.5 py-1 bg-rose-600 text-white rounded-lg text-[10px] font-bold shadow"
+                    >
+                      Confirm Delete
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmDeleteEmpId(selectedEmp.id)}
+                      className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg border border-rose-200"
+                      title="Delete Employee Folder"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="bg-slate-50 rounded-xl p-2.5 text-[11px] space-y-1 border border-slate-100">
@@ -3634,12 +3755,12 @@ Your NSR Farms employment tenure has been renewed for another year starting ${fo
                         Amount Given (₹) *
                       </label>
                       <input
-                        type="number"
+                        type="text"
+                        inputMode="numeric"
                         required
-                        min="1"
-                        placeholder="e.g. 15000"
+                        placeholder="e.g. 30,000"
                         value={salAmount}
-                        onChange={(e) => setSalAmount(e.target.value)}
+                        onChange={(e) => setSalAmount(formatIndianInput(e.target.value))}
                         className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold"
                       />
                     </div>
@@ -3708,20 +3829,44 @@ Your NSR Farms employment tenure has been renewed for another year starting ${fo
                     </div>
                   </div>
 
-                  {selectedEmp.salaryLogs.map((l) => (
-                    <div
-                      key={l.id}
-                      className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex justify-between items-center text-xs"
-                    >
-                      <div>
-                        <p className="font-bold text-slate-800">{formatDateDisplay(l.date)}</p>
-                        <p className="text-[11px] text-slate-500">{l.reason}</p>
+                  {selectedEmp.salaryLogs.length === 0 ? (
+                    <p className="text-[11px] text-slate-400 text-center py-2">No salary entries logged yet.</p>
+                  ) : (
+                    selectedEmp.salaryLogs.map((l) => (
+                      <div
+                        key={l.id}
+                        className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex justify-between items-center text-xs gap-2"
+                      >
+                        <div>
+                          <p className="font-bold text-slate-800">{formatDateDisplay(l.date)}</p>
+                          <p className="text-[11px] text-slate-500">{l.reason}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="font-extrabold text-emerald-800">
+                            {formatCurrency(l.amount)}
+                          </span>
+                          {confirmDeleteLogId === l.id ? (
+                            <button
+                              onClick={() => handleDeleteSalaryLog(l.id)}
+                              className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold"
+                            >
+                              Confirm
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => setConfirmDeleteLogId(l.id)}
+                              className="p-1 rounded bg-rose-50 text-rose-600"
+                              title="Delete Salary Entry"
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <span className="font-extrabold text-emerald-800">
-                        {formatCurrency(l.amount)}
-                      </span>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             )}
@@ -3837,22 +3982,46 @@ Your NSR Farms employment tenure has been renewed for another year starting ${fo
                     </div>
                   </div>
 
-                  {selectedEmp.absenceLogs.map((a) => (
-                    <div
-                      key={a.id}
-                      className="p-2.5 rounded-xl bg-rose-50/60 border border-rose-100 flex justify-between items-center text-xs"
-                    >
-                      <div>
-                        <p className="font-bold text-slate-800">
-                          {formatDateDisplay(a.firstAbsentDate)} → {formatDateDisplay(a.returnDate)}
-                        </p>
-                        <p className="text-[11px] text-slate-600">{a.reason}</p>
+                  {selectedEmp.absenceLogs.length === 0 ? (
+                    <p className="text-[11px] text-slate-400 text-center py-2">No absence entries logged yet.</p>
+                  ) : (
+                    selectedEmp.absenceLogs.map((a) => (
+                      <div
+                        key={a.id}
+                        className="p-2.5 rounded-xl bg-rose-50/60 border border-rose-100 flex justify-between items-center text-xs gap-2"
+                      >
+                        <div>
+                          <p className="font-bold text-slate-800">
+                            {formatDateDisplay(a.firstAbsentDate)} → {formatDateDisplay(a.returnDate)}
+                          </p>
+                          <p className="text-[11px] text-slate-600">{a.reason}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-extrabold text-[11px]">
+                            {a.days} day{a.days === 1 ? '' : 's'}
+                          </span>
+                          {confirmDeleteLogId === a.id ? (
+                            <button
+                              onClick={() => handleDeleteAbsenceLog(a.id)}
+                              className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold"
+                            >
+                              Confirm
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => setConfirmDeleteLogId(a.id)}
+                              className="p-1 rounded bg-rose-100 text-rose-700"
+                              title="Delete Absence Entry"
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-extrabold text-[11px]">
-                        {a.days} day{a.days === 1 ? '' : 's'}
-                      </span>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             )}
@@ -3877,6 +4046,8 @@ function ContractsView({
 }) {
   const [selectedId, setSelectedId] = useState(contracts[0]?.id || null);
   const [showNewForm, setShowNewForm] = useState(false);
+  const [confirmDeleteContractId, setConfirmDeleteContractId] = useState(null);
+  const [confirmDeleteInstId, setConfirmDeleteInstId] = useState(null);
 
   const [title, setTitle] = useState('');
   const [field, setField] = useState(fields[1] || 'Coconut Field');
@@ -3934,11 +4105,11 @@ function ContractsView({
       harvestCutoffDate: harvestCutoffDate || endDate,
       termsNotes: termsNotes.trim(),
       installments: newInstallments
-        .filter((i) => Number(i.amount) > 0)
+        .filter((i) => parseIndianNumber(i.amount) > 0)
         .map((i, idx) => ({
           ...i,
           id: `inst-${Date.now()}-${idx}`,
-          amount: Number(i.amount),
+          amount: parseIndianNumber(i.amount),
         })),
       frontImage,
       backImage,
@@ -3955,6 +4126,24 @@ function ContractsView({
     setTermsNotes('');
     setFrontImage('');
     setBackImage('');
+  };
+
+  const handleDeleteContract = (contractId) => {
+    const remaining = contracts.filter((c) => c.id !== contractId);
+    setContracts(remaining);
+    setSelectedId(remaining[0]?.id || null);
+    setConfirmDeleteContractId(null);
+  };
+
+  const handleDeleteInstallment = (contractId, instId) => {
+    setContracts((prev) =>
+      prev.map((c) =>
+        c.id === contractId
+          ? { ...c, installments: c.installments.filter((i) => i.id !== instId) }
+          : c
+      )
+    );
+    setConfirmDeleteInstId(null);
   };
 
   const toggleInstallmentPaid = (contractId, instId) => {
@@ -4185,12 +4374,15 @@ function ContractsView({
                   className="px-2 py-1.5 rounded-lg border text-[11px] bg-white"
                 />
                 <input
-                  type="number"
-                  placeholder="Amount ₹"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="e.g. 3,00,000"
                   value={inst.amount}
                   onChange={(e) =>
                     setNewInstallments((prev) =>
-                      prev.map((item, i) => (i === idx ? { ...item, amount: e.target.value } : item))
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, amount: formatIndianInput(e.target.value) } : item
+                      )
                     )
                   }
                   className="px-2 py-1.5 rounded-lg border text-[11px] font-bold bg-white"
@@ -4246,21 +4438,30 @@ function ContractsView({
         </form>
       )}
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {contracts.map((c) => (
-          <button
-            key={c.id}
-            onClick={() => setSelectedId(c.id)}
-            className={`px-3 py-2 rounded-2xl text-xs font-bold whitespace-nowrap border ${
-              activeContract?.id === c.id
-                ? 'bg-teal-900 text-white border-teal-900 shadow'
-                : 'bg-white text-slate-700 border-slate-200'
-            }`}
-          >
-            📜 {c.title}
-          </button>
-        ))}
-      </div>
+      {contracts.length === 0 ? (
+        <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-500 border border-slate-200">
+          No lease contracts found. Tap <strong>+ New Lease</strong> above to create one.
+        </div>
+      ) : (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {contracts.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => {
+                setSelectedId(c.id);
+                setConfirmDeleteContractId(null);
+              }}
+              className={`px-3 py-2 rounded-2xl text-xs font-bold whitespace-nowrap border ${
+                activeContract?.id === c.id
+                  ? 'bg-teal-900 text-white border-teal-900 shadow'
+                  : 'bg-white text-slate-700 border-slate-200'
+              }`}
+            >
+              📜 {c.title}
+            </button>
+          ))}
+        </div>
+      )}
 
       {activeContract && (() => {
         const totalValue = activeContract.installments.reduce(
@@ -4288,32 +4489,52 @@ function ContractsView({
                     {formatDateDisplay(activeContract.signedDate)}
                   </p>
                 </div>
-                <button
-                  onClick={() => {
-                    const payload = {
-                      filename: `NSR_Farms_Lease_Statement.pdf`,
-                      title: activeContract.title,
-                      subtitle: `Lessee: ${activeContract.lesseeName} (${activeContract.lesseeVillage}) | Ph: ${activeContract.lesseePhone}`,
-                      summary: `Total Value: ${formatPdfCurrency(totalValue)} | Received: ${formatPdfCurrency(
-                        totalReceived
-                      )} | Balance: ${formatPdfCurrency(totalBalance)}`,
-                      columns: ['Year', 'Installment', 'Due Date', 'Amount', 'Status', 'Remarks'],
-                      rows: activeContract.installments.map((i) => [
-                        i.yearLabel,
-                        i.installmentLabel,
-                        formatDateDisplay(i.dueDate),
-                        formatPdfCurrency(i.amount),
-                        i.status,
-                        i.remarks || '-',
-                      ]),
-                    };
-                    downloadPDFReportFile(payload);
-                    onOpenPdf(payload);
-                  }}
-                  className="px-2.5 py-1 bg-slate-100 text-slate-800 rounded-lg text-[11px] font-bold"
-                >
-                  PDF
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    onClick={() => {
+                      const payload = {
+                        filename: `NSR_Farms_Lease_Statement.pdf`,
+                        title: activeContract.title,
+                        subtitle: `Lessee: ${activeContract.lesseeName} (${activeContract.lesseeVillage}) | Ph: ${activeContract.lesseePhone}`,
+                        summary: `Total Value: ${formatPdfCurrency(totalValue)} | Received: ${formatPdfCurrency(
+                          totalReceived
+                        )} | Balance: ${formatPdfCurrency(totalBalance)}`,
+                        columns: ['Year', 'Installment', 'Due Date', 'Amount', 'Status', 'Remarks'],
+                        rows: activeContract.installments.map((i) => [
+                          i.yearLabel,
+                          i.installmentLabel,
+                          formatDateDisplay(i.dueDate),
+                          formatPdfCurrency(i.amount),
+                          i.status,
+                          i.remarks || '-',
+                        ]),
+                      };
+                      downloadPDFReportFile(payload);
+                      onOpenPdf(payload);
+                    }}
+                    className="px-2.5 py-1 bg-slate-100 text-slate-800 rounded-lg text-[11px] font-bold"
+                  >
+                    PDF
+                  </button>
+                  {confirmDeleteContractId === activeContract.id ? (
+                    <button
+                      onClick={() => handleDeleteContract(activeContract.id)}
+                      className="px-2.5 py-1 bg-rose-600 text-white rounded-lg text-[10px] font-bold"
+                    >
+                      Confirm
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => setConfirmDeleteContractId(activeContract.id)}
+                      className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg border border-rose-200"
+                      title="Delete Lease Contract"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="bg-slate-50 rounded-xl p-2.5 border border-slate-200 flex items-center justify-between text-xs">
@@ -4329,18 +4550,13 @@ function ContractsView({
                       title: 'Lease Installment Statement',
                       recipientName: activeContract.lesseeName,
                       phone: activeContract.lesseePhone,
-                      body: `Namaste ${activeContract.lesseeName},
-NSR Farms Lease Summary for ${
+                      body: `Namaste ${activeContract.lesseeName},\nNSR Farms Lease Summary for ${
                         activeContract.title
-                      }:
-• Total Contract Value: ${formatCurrency(
+                      }:\n• Total Contract Value: ${formatCurrency(
                         totalValue
-                      )}
-• Received: ${formatCurrency(totalReceived)}
-• Pending Balance: ${formatCurrency(
+                      )}\n• Received: ${formatCurrency(totalReceived)}\n• Pending Balance: ${formatCurrency(
                         totalBalance
-                      )}
-• Last Permitted Harvest Date: ${formatDateDisplay(
+                      )}\n• Last Permitted Harvest Date: ${formatDateDisplay(
                         activeContract.harvestCutoffDate
                       )}`,
                     })
@@ -4448,16 +4664,36 @@ NSR Farms Lease Summary for ${
                       <p className="text-xs font-extrabold text-slate-900">
                         {formatCurrency(inst.amount)}
                       </p>
-                      <button
-                        onClick={() => toggleInstallmentPaid(activeContract.id, inst.id)}
-                        className={`mt-1 px-2.5 py-1 rounded-lg text-[10px] font-bold ${
-                          inst.status === 'Paid'
-                            ? 'bg-emerald-700 text-white'
-                            : 'bg-amber-600 text-white'
-                        }`}
-                      >
-                        {inst.status === 'Paid' ? 'Paid ✓' : 'Mark Paid'}
-                      </button>
+                      <div className="mt-1 flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => toggleInstallmentPaid(activeContract.id, inst.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold ${
+                            inst.status === 'Paid'
+                              ? 'bg-emerald-700 text-white'
+                              : 'bg-amber-600 text-white'
+                          }`}
+                        >
+                          {inst.status === 'Paid' ? 'Paid ✓' : 'Mark Paid'}
+                        </button>
+                        {confirmDeleteInstId === inst.id ? (
+                          <button
+                            onClick={() => handleDeleteInstallment(activeContract.id, inst.id)}
+                            className="px-2 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold"
+                          >
+                            Confirm
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => setConfirmDeleteInstId(inst.id)}
+                            className="p-1 rounded-lg bg-rose-50 text-rose-600"
+                            title="Delete Installment"
+                          >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -4492,7 +4728,7 @@ function MoreView({
   const handleFullBackup = () => {
     const payload = {
       app: 'NSR Farms',
-      version: '1.2.0',
+      version: '1.4.0',
       exportedAt: new Date().toISOString(),
       fields,
       wageCategories,

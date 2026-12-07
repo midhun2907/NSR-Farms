@@ -81,7 +81,7 @@ const downloadCSV = (filename, headers, rows) => {
   URL.revokeObjectURL(url);
 };
 
-// Pure-JS Multi-Page A4 PDF Binary File Generator (Works in all browsers & WebViews)
+// Styled Multi-Page A4 Vector PDF Report Generator (Emerald Theme, Grid Borders & Proportional Columns)
 const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, rows }) => {
   const sanitizeAscii = (str) =>
     String(str ?? '')
@@ -94,42 +94,67 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
   const escapePdfText = (str) =>
     sanitizeAscii(str).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 
-  const lines = [];
-  lines.push(`NSR FARMS - ${sanitizeAscii(title).toUpperCase()}`);
-  if (subtitle) lines.push(sanitizeAscii(subtitle));
-  lines.push(`Generated on: ${sanitizeAscii(formatDateDisplay(getTodayISO()))}`);
-  lines.push('------------------------------------------------------------------------------------------');
-  if (summary) {
-    lines.push(sanitizeAscii(summary));
-    lines.push('------------------------------------------------------------------------------------------');
-  }
+  const pageWidth = 595;
+  const pageHeight = 842;
+  const marginX = 32;
+  const contentWidth = pageWidth - marginX * 2; // 531 pt
 
-  const colWidths = columns.map((_, idx) =>
-    Math.max(12, Math.floor(88 / Math.max(1, columns.length)))
-  );
-  const formatRowLine = (cells) =>
-    cells
-      .map((cell, idx) => {
-        const clean = sanitizeAscii(cell);
-        const w = colWidths[idx] || 18;
-        return clean.length > w - 1 ? clean.slice(0, w - 2) + '.' : clean.padEnd(w, ' ');
-      })
-      .join(' ');
+  // Compute proportional column widths based on header & cell content lengths
+  const rawWeights = columns.map((col, cIdx) => {
+    const headerLen = sanitizeAscii(col).length;
+    const maxCellLen = rows.reduce((mx, r) => Math.max(mx, sanitizeAscii(r[cIdx]).length), 0);
+    const desired = Math.max(headerLen, Math.min(maxCellLen, 34), 8);
+    const lower = String(col).toLowerCase();
+    if (lower.includes('date')) return Math.max(desired, 13);
+    if (lower.includes('status')) return Math.max(desired, 11);
+    if (lower.includes('total') || lower.includes('amount') || lower.includes('qty') || lower.includes('rate'))
+      return Math.max(desired, 13);
+    return Math.max(desired, 18);
+  });
+  const totalWeight = rawWeights.reduce((a, b) => a + b, 0) || 1;
+  const colWidths = rawWeights.map((w) => (w / totalWeight) * contentWidth);
 
-  lines.push(formatRowLine(columns));
-  lines.push('------------------------------------------------------------------------------------------');
+  const fitTextToWidth = (text, widthPt, fontSize = 8) => {
+    const clean = sanitizeAscii(text).trim();
+    const avgCharWidth = fontSize * 0.53;
+    const maxChars = Math.max(4, Math.floor((widthPt - 10) / avgCharWidth));
+    if (clean.length <= maxChars) return clean;
+    return clean.slice(0, Math.max(1, maxChars - 2)) + '..';
+  };
+
+  // Word-wrap long cell text across up to 2 lines so fields & categories are never cut off
+  const wrapCellLines = (text, widthPt, fontSize = 8) => {
+    const clean = sanitizeAscii(text).trim();
+    if (!clean) return ['-'];
+    const avgCharWidth = fontSize * 0.52;
+    const maxChars = Math.max(6, Math.floor((widthPt - 10) / avgCharWidth));
+    if (clean.length <= maxChars) return [clean];
+    const words = clean.split(/\s+/);
+    const out = [];
+    let current = '';
+    for (const w of words) {
+      const candidate = current ? `${current} ${w}` : w;
+      if (candidate.length <= maxChars) {
+        current = candidate;
+      } else {
+        if (current) out.push(current);
+        current = w.length > maxChars ? w.slice(0, maxChars - 2) + '..' : w;
+        if (out.length === 2) break;
+      }
+    }
+    if (current && out.length < 2) out.push(current);
+    return out.length > 0 ? out : [fitTextToWidth(clean, widthPt, fontSize)];
+  };
+
+  const rowsPerPage = 18;
+  const pageChunks = [];
   if (rows.length === 0) {
-    lines.push('No records found for selected filters.');
+    pageChunks.push([]);
   } else {
-    rows.forEach((r) => lines.push(formatRowLine(r)));
+    for (let i = 0; i < rows.length; i += rowsPerPage) {
+      pageChunks.push(rows.slice(i, i + rowsPerPage));
+    }
   }
-
-  const linesPerPage = 48;
-  const pages = [];
-  for (let i = 0; i < lines.length; i += linesPerPage) {
-    pages.push(lines.slice(i, i + linesPerPage));
-  }
-  if (pages.length === 0) pages.push(['NSR Farms Report']);
 
   const objects = [];
   const addObj = (body) => {
@@ -139,27 +164,166 @@ const downloadPDFReportFile = ({ filename, title, subtitle, summary, columns, ro
 
   const catalogId = addObj('');
   const pagesId = addObj('');
-  const fontRegularId = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>');
-  const fontBoldId = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>');
+  const fontRegularId = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const fontBoldId = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
 
   const pageIds = [];
-  pages.forEach((pageLines, pageIdx) => {
-    const streamOps = ['BT', '/F2 11 Tf', '36 800 Td', `(${escapePdfText(pageLines[0] || '')}) Tj`, '/F1 8.5 Tf'];
-    for (let i = 1; i < pageLines.length; i++) {
-      streamOps.push('0 -15 Td');
-      streamOps.push(`(${escapePdfText(pageLines[i])}) Tj`);
-    }
-    streamOps.push('0 -22 Td');
-    streamOps.push(`(Page ${pageIdx + 1} of ${pages.length} - NSR Farms Digital Ledger) Tj`);
-    streamOps.push('ET');
 
-    const streamStr = streamOps.join('\n');
+  pageChunks.forEach((chunk, pageIdx) => {
+    const ops = [];
+
+    // 1. Top Emerald Header Banner
+    ops.push('0.024 0.373 0.275 rg'); // #065f46 Deep Emerald
+    ops.push(`${marginX} ${pageHeight - 84} ${contentWidth} 52 re f`);
+
+    // Gold accent stripe under header
+    ops.push('0.851 0.467 0.024 rg'); // #d97706 Amber Gold
+    ops.push(`${marginX} ${pageHeight - 87} ${contentWidth} 3 re f`);
+
+    // Header Title & Brand Subtitle in White
+    ops.push('1 1 1 rg');
+    ops.push('BT');
+    ops.push('/F2 13 Tf');
+    ops.push(`${marginX + 14} ${pageHeight - 54} Td`);
+    ops.push(`(${escapePdfText(title.toUpperCase())}) Tj`);
+    ops.push('ET');
+
+    ops.push('0.82 0.96 0.90 rg');
+    ops.push('BT');
+    ops.push('/F1 8.5 Tf');
+    ops.push(`${marginX + 14} ${pageHeight - 71} Td`);
+    ops.push(`(NSR FARMS DIGITAL LEDGER  |  Generated: ${escapePdfText(formatDateDisplay(getTodayISO()))}) Tj`);
+    ops.push('ET');
+
+    // 2. Filter Subtitle & Summary Box
+    let cursorY = pageHeight - 102;
+    if (subtitle || summary) {
+      const boxHeight = subtitle && summary ? 42 : 26;
+      ops.push('0.945 0.961 0.976 rg'); // #f1f5f9 Slate-100 fill
+      ops.push('0.796 0.835 0.882 RG'); // #cbd5e1 Slate-300 border
+      ops.push('0.7 w');
+      ops.push(`${marginX} ${cursorY - boxHeight} ${contentWidth} ${boxHeight} re B`);
+
+      let textY = cursorY - 15;
+      if (subtitle) {
+        ops.push('0.20 0.25 0.33 rg');
+        ops.push(`BT /F1 8.5 Tf ${marginX + 10} ${textY} Td (${escapePdfText(subtitle)}) Tj ET`);
+        textY -= 16;
+      }
+      if (summary) {
+        ops.push('0.024 0.373 0.275 rg');
+        ops.push(`BT /F2 9 Tf ${marginX + 10} ${textY} Td (${escapePdfText(summary)}) Tj ET`);
+      }
+      cursorY -= boxHeight + 12;
+    }
+
+    // 3. Styled Table Header Row
+    const headerHeight = 26;
+    ops.push('0.075 0.306 0.290 rg'); // #134e4a Dark Teal-Emerald
+    ops.push(`${marginX} ${cursorY - headerHeight} ${contentWidth} ${headerHeight} re f`);
+
+    let colX = marginX;
+    columns.forEach((col, cIdx) => {
+      const w = colWidths[cIdx];
+      const headerLabel = fitTextToWidth(col, w, 8.5);
+      ops.push('1 1 1 rg');
+      ops.push(`BT /F2 8.5 Tf ${colX + 6} ${cursorY - 17} Td (${escapePdfText(headerLabel)}) Tj ET`);
+      if (cIdx > 0) {
+        ops.push('0.20 0.48 0.45 RG');
+        ops.push('0.5 w');
+        ops.push(`${colX} ${cursorY - headerHeight} m ${colX} ${cursorY} l S`);
+      }
+      colX += w;
+    });
+    cursorY -= headerHeight;
+
+    // 4. Table Data Rows with Zebra Striping, Borders & Status Colors
+    if (chunk.length === 0) {
+      const emptyH = 30;
+      ops.push('0.98 0.99 1 rg');
+      ops.push('0.80 0.84 0.88 RG');
+      ops.push('0.6 w');
+      ops.push(`${marginX} ${cursorY - emptyH} ${contentWidth} ${emptyH} re B`);
+      ops.push('0.39 0.45 0.55 rg');
+      ops.push(`BT /F1 9 Tf ${marginX + 12} ${cursorY - 19} Td (No records found for selected filters.) Tj ET`);
+      cursorY -= emptyH;
+    } else {
+      chunk.forEach((rowCells, rIdx) => {
+        const wrappedPerCol = columns.map((_, cIdx) => wrapCellLines(rowCells[cIdx], colWidths[cIdx], 8));
+        const maxLines = Math.max(1, ...wrappedPerCol.map((arr) => arr.length));
+        const rowHeight = maxLines === 1 ? 23 : 32;
+
+        // Alternating row background fill
+        if (rIdx % 2 === 1) {
+          ops.push('0.965 0.980 0.973 rg'); // Subtle mint tint
+        } else {
+          ops.push('1 1 1 rg');
+        }
+        ops.push('0.82 0.86 0.90 RG');
+        ops.push('0.5 w');
+        ops.push(`${marginX} ${cursorY - rowHeight} ${contentWidth} ${rowHeight} re B`);
+
+        let cellX = marginX;
+        columns.forEach((col, cIdx) => {
+          const w = colWidths[cIdx];
+          const cellLines = wrappedPerCol[cIdx];
+          const colLower = String(col).toLowerCase();
+          const rawVal = String(rowCells[cIdx] ?? '').trim();
+
+          // Vertical column divider
+          if (cIdx > 0) {
+            ops.push('0.86 0.89 0.92 RG');
+            ops.push('0.4 w');
+            ops.push(`${cellX} ${cursorY - rowHeight} m ${cellX} ${cursorY} l S`);
+          }
+
+          // Color & font styling per column semantics
+          let fontRef = '/F1';
+          let rgb = '0.12 0.16 0.23'; // Slate-800
+          if (colLower.includes('total') || colLower.includes('amount')) {
+            fontRef = '/F2';
+            rgb = '0.024 0.373 0.275'; // Emerald-800
+          } else if (colLower.includes('status')) {
+            fontRef = '/F2';
+            if (rawVal.toLowerCase() === 'paid' || rawVal.toLowerCase() === 'received') {
+              rgb = '0.020 0.471 0.341'; // Green
+            } else if (rawVal.toLowerCase() === 'pending') {
+              rgb = '0.706 0.325 0.035'; // Amber-700
+            }
+          }
+
+          ops.push(`${rgb} rg`);
+          cellLines.forEach((lnText, lIdx) => {
+            const lineY = maxLines === 1 ? cursorY - 15 : cursorY - 12 - lIdx * 11;
+            ops.push(`BT ${fontRef} 8 Tf ${cellX + 6} ${lineY} Td (${escapePdfText(lnText)}) Tj ET`);
+          });
+
+          cellX += w;
+        });
+
+        cursorY -= rowHeight;
+      });
+    }
+
+    // 5. Footer Bar
+    ops.push('0.82 0.86 0.90 RG');
+    ops.push('0.5 w');
+    ops.push(`${marginX} 42 m ${marginX + contentWidth} 42 l S`);
+    ops.push('0.39 0.45 0.55 rg');
+    ops.push(
+      `BT /F1 8 Tf ${marginX} 29 Td (NSR Farms Management System  -  Confidential Farm Ledger) Tj ET`
+    );
+    ops.push(
+      `BT /F2 8 Tf ${pageWidth - marginX - 65} 29 Td (Page ${pageIdx + 1} of ${pageChunks.length}) Tj ET`
+    );
+
+    const streamStr = ops.join('\n');
     const contentId = addObj(`<< /Length ${streamStr.length} >>
 stream
 ${streamStr}
 endstream`);
     const pageId = addObj(
-      `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${fontRegularId} 0 R /F2 ${fontBoldId} 0 R >> >> /Contents ${contentId} 0 R >>`
+      `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << /F1 ${fontRegularId} 0 R /F2 ${fontBoldId} 0 R >> >> /Contents ${contentId} 0 R >>`
     );
     pageIds.push(pageId);
   });

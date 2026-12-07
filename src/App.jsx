@@ -58,7 +58,11 @@ const formatIndianInput = (val, allowDecimal = false) => {
   if (allowDecimal) {
     const parts = raw.split('.');
     const intDigits = parts[0].replace(/\D/g, '');
-    const formattedInt = intDigits ? Number(intDigits).toLocaleString('en-IN') : parts[0] === '' && parts.length > 1 ? '0' : '';
+    const formattedInt = intDigits
+      ? Number(intDigits).toLocaleString('en-IN')
+      : parts[0] === '' && parts.length > 1
+      ? '0'
+      : '';
     if (parts.length > 1) {
       const decDigits = parts[1].replace(/\D/g, '').slice(0, 2);
       return `${formattedInt}.${decDigits}`;
@@ -1439,7 +1443,10 @@ function DashboardView({
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-600 mt-0.5">
-                      {[w.menCount > 0 ? `${w.menField} (${w.menCategory})` : '', w.womenCount > 0 ? `${w.womenField} (${w.womenCategory})` : '']
+                      {[
+                        w.menCount > 0 ? `${w.menField} (${w.menCategory})` : '',
+                        w.womenCount > 0 ? `${w.womenField} (${w.womenCategory})` : '',
+                      ]
                         .filter(Boolean)
                         .join(' • ')}
                     </p>
@@ -2393,6 +2400,26 @@ function CocoaSalesView({
     return sales.filter((s) => filterSeller === 'ALL' || s.seller === filterSeller);
   }, [sales, filterSeller]);
 
+  const bannerQtyKg = useMemo(
+    () => filteredSales.reduce((acc, s) => acc + Number(s.qtyKg || 0), 0),
+    [filteredSales]
+  );
+
+  const bannerAmountReceived = useMemo(
+    () => filteredSales.reduce((acc, s) => acc + Number(s.qtyKg || 0) * Number(s.ratePerKg || 0), 0),
+    [filteredSales]
+  );
+
+  const fyTotalQtyKg = useMemo(
+    () => sales.reduce((acc, s) => acc + Number(s.qtyKg || 0), 0),
+    [sales]
+  );
+
+  const fyTotalAmountReceived = useMemo(
+    () => sales.reduce((acc, s) => acc + Number(s.qtyKg || 0) * Number(s.ratePerKg || 0), 0),
+    [sales]
+  );
+
   const handleExportCSV = () => {
     const headers = ['Date', 'FY', 'Seller', 'Quantity (Kgs)', 'Rate / Kg', 'Total Amount', 'Notes'];
     const rows = filteredSales.map((s) => [
@@ -2430,6 +2457,46 @@ function CocoaSalesView({
 
   return (
     <div className="space-y-4">
+      {/* COCOA SALES SUMMARY BANNER */}
+      <div className="bg-gradient-to-br from-emerald-800 to-emerald-950 text-white rounded-2xl p-3.5 shadow space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-200">
+            Cocoa Sales Summary ({selectedFY})
+          </span>
+          <span className="text-[10px] font-bold bg-emerald-700/80 border border-emerald-500/40 text-emerald-100 px-2 py-0.5 rounded-full">
+            {filterSeller === 'ALL'
+              ? `${filteredSales.length} Batch${filteredSales.length === 1 ? '' : 'es'}`
+              : `${filteredSales.length} Filtered Batch${filteredSales.length === 1 ? '' : 'es'}`}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="bg-white/10 border border-emerald-600/40 rounded-xl p-2.5">
+            <p className="text-[10px] text-emerald-200 font-semibold uppercase">Qty Sold</p>
+            <p className="text-base font-extrabold text-amber-300 mt-0.5">
+              {bannerQtyKg.toLocaleString('en-IN')} Kgs
+            </p>
+            {filterSeller !== 'ALL' && (
+              <p className="text-[10px] text-emerald-300 mt-0.5">
+                FY Total: {fyTotalQtyKg.toLocaleString('en-IN')} Kgs
+              </p>
+            )}
+          </div>
+
+          <div className="bg-white/10 border border-emerald-600/40 rounded-xl p-2.5">
+            <p className="text-[10px] text-emerald-200 font-semibold uppercase">Amount Received</p>
+            <p className="text-base font-extrabold text-white mt-0.5">
+              {formatCurrency(bannerAmountReceived)}
+            </p>
+            {filterSeller !== 'ALL' && (
+              <p className="text-[10px] text-emerald-300 mt-0.5">
+                FY Total: {formatCurrency(fyTotalAmountReceived)}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
       <form
         onSubmit={handleSubmit}
         className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-3"
@@ -2872,12 +2939,23 @@ function ExpensesView({
     });
   }, [expenses, activeFolder, filterCat, filterField]);
 
-  const farmTotal = expenses
-    .filter((e) => e.folder === 'farm')
-    .reduce((s, e) => s + Number(e.amount || 0), 0);
-  const homeTotal = expenses
-    .filter((e) => e.folder === 'home')
-    .reduce((s, e) => s + Number(e.amount || 0), 0);
+  const farmTotal = useMemo(
+    () =>
+      expenses
+        .filter((e) => e.folder === 'farm')
+        .reduce((s, e) => s + Number(e.amount || 0), 0),
+    [expenses]
+  );
+
+  const homeTotal = useMemo(
+    () =>
+      expenses
+        .filter((e) => e.folder === 'home')
+        .reduce((s, e) => s + Number(e.amount || 0), 0),
+    [expenses]
+  );
+
+  const combinedTotal = farmTotal + homeTotal;
 
   const handleExportCSV = () => {
     const headers =
@@ -2915,6 +2993,38 @@ function ExpensesView({
 
   return (
     <div className="space-y-4">
+      {/* EXPENSES SUMMARY BANNER (FARM + HOME + COMBINED) */}
+      <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Expenses Banner ({selectedFY})
+          </span>
+          <span className="text-xs font-extrabold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
+            Total: {formatCurrency(combinedTotal)}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl p-2.5">
+            <span className="text-[10px] font-bold uppercase text-emerald-800 block">
+              Farm Expenses
+            </span>
+            <span className="text-sm font-extrabold text-slate-900 mt-0.5 block">
+              {formatCurrency(farmTotal)}
+            </span>
+          </div>
+
+          <div className="bg-indigo-50/80 border border-indigo-200 rounded-xl p-2.5">
+            <span className="text-[10px] font-bold uppercase text-indigo-800 block">
+              Home Expenses
+            </span>
+            <span className="text-sm font-extrabold text-slate-900 mt-0.5 block">
+              {formatCurrency(homeTotal)}
+            </span>
+          </div>
+        </div>
+      </div>
+
       <div className="grid grid-cols-2 gap-2 bg-slate-200/80 p-1.5 rounded-2xl">
         <button
           onClick={() => switchFolder('farm')}
@@ -3269,14 +3379,16 @@ function ExpensesView({
 }
 
 // ============================================================================
-// 5. EMPLOYEES MODULE
+// 5. EMPLOYEES MODULE (WITH EDIT EMPLOYEE FOLDER + EDIT SALARY & ABSENCE LOGS)
 // ============================================================================
 function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpenPdf }) {
   const [selectedEmpId, setSelectedEmpId] = useState(employees[0]?.id || null);
   const [showNewEmpForm, setShowNewEmpForm] = useState(false);
+  const [isEditingEmpFolder, setIsEditingEmpFolder] = useState(false);
   const [confirmDeleteEmpId, setConfirmDeleteEmpId] = useState(null);
   const [confirmDeleteLogId, setConfirmDeleteLogId] = useState(null);
 
+  // New Employee Form State
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [sameWhatsapp, setSameWhatsapp] = useState(true);
@@ -3285,18 +3397,85 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
   const [yearlySalary, setYearlySalary] = useState('');
   const [role, setRole] = useState('');
 
+  // Edit Employee Folder State
+  const [editEmpName, setEditEmpName] = useState('');
+  const [editEmpPhone, setEditEmpPhone] = useState('');
+  const [editEmpSameWa, setEditEmpSameWa] = useState(true);
+  const [editEmpWaPhone, setEditEmpWaPhone] = useState('');
+  const [editEmpDoj, setEditEmpDoj] = useState(today);
+  const [editEmpYearlySal, setEditEmpYearlySal] = useState('');
+  const [editEmpRole, setEditEmpRole] = useState('');
+
   const [subTab, setSubTab] = useState('salary');
 
+  // Salary Log Form State
+  const [editingSalId, setEditingSalId] = useState(null);
   const [salDate, setSalDate] = useState(today);
   const [salAmount, setSalAmount] = useState('');
   const [salReason, setSalReason] = useState('');
 
+  // Absence Log Form State
+  const [editingAbsId, setEditingAbsId] = useState(null);
   const [firstAbsentDate, setFirstAbsentDate] = useState(today);
   const [returnDate, setReturnDate] = useState(today);
   const [absReason, setAbsReason] = useState('');
 
   const selectedEmp = employees.find((e) => e.id === selectedEmpId) || employees[0] || null;
   const computedAbsentDays = Math.max(0, calcDaysBetween(firstAbsentDate, returnDate));
+
+  const resetSalaryForm = () => {
+    setEditingSalId(null);
+    setSalDate(today);
+    setSalAmount('');
+    setSalReason('');
+  };
+
+  const resetAbsenceForm = () => {
+    setEditingAbsId(null);
+    setFirstAbsentDate(today);
+    setReturnDate(today);
+    setAbsReason('');
+  };
+
+  const startEditEmployeeFolder = (emp) => {
+    if (!emp) return;
+    setIsEditingEmpFolder(true);
+    setEditEmpName(emp.name);
+    setEditEmpPhone(emp.phone);
+    setEditEmpSameWa(emp.sameWhatsapp !== false);
+    setEditEmpWaPhone(emp.whatsappPhone || emp.phone);
+    setEditEmpDoj(emp.doj);
+    setEditEmpYearlySal(formatIndianInput(emp.yearlySalary));
+    setEditEmpRole(emp.role || '');
+  };
+
+  const handleSaveEmployeeFolder = (e) => {
+    e.preventDefault();
+    if (!selectedEmp) return;
+    const parsedSalary = parseIndianNumber(editEmpYearlySal);
+    if (!editEmpName.trim() || !editEmpPhone.trim() || !editEmpDoj || parsedSalary <= 0) return;
+
+    const cleanPhone = editEmpPhone.trim();
+    const targetWa = editEmpSameWa ? cleanPhone : editEmpWaPhone.trim() || cleanPhone;
+
+    setEmployees((prev) =>
+      prev.map((emp) =>
+        emp.id === selectedEmp.id
+          ? {
+              ...emp,
+              name: editEmpName.trim(),
+              phone: cleanPhone,
+              sameWhatsapp: editEmpSameWa,
+              whatsappPhone: targetWa,
+              doj: editEmpDoj,
+              yearlySalary: parsedSalary,
+              role: editEmpRole.trim() || 'Farm Staff',
+            }
+          : emp
+      )
+    );
+    setIsEditingEmpFolder(false);
+  };
 
   const handleOnboardEmployee = (e) => {
     e.preventDefault();
@@ -3317,6 +3496,7 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
     };
     setEmployees((prev) => [newEmp, ...prev]);
     setSelectedEmpId(newEmp.id);
+    setIsEditingEmpFolder(false);
     setShowNewEmpForm(false);
 
     const expiry = addOneYear(doj);
@@ -3343,13 +3523,33 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
     const remaining = employees.filter((e) => e.id !== empId);
     setEmployees(remaining);
     setSelectedEmpId(remaining[0]?.id || null);
+    setIsEditingEmpFolder(false);
     setConfirmDeleteEmpId(null);
   };
 
-  const handleAddSalary = (e) => {
+  const handleSaveSalary = (e) => {
     e.preventDefault();
     const parsedAmt = parseIndianNumber(salAmount);
     if (!selectedEmp || parsedAmt <= 0) return;
+
+    if (editingSalId) {
+      const updatedLogs = selectedEmp.salaryLogs.map((l) =>
+        l.id === editingSalId
+          ? {
+              ...l,
+              date: salDate,
+              amount: parsedAmt,
+              reason: salReason.trim() || 'Salary disbursal',
+            }
+          : l
+      );
+      setEmployees((prev) =>
+        prev.map((emp) => (emp.id === selectedEmp.id ? { ...emp, salaryLogs: updatedLogs } : emp))
+      );
+      resetSalaryForm();
+      return;
+    }
+
     const entry = {
       id: `sal-${Date.now()}`,
       date: salDate,
@@ -3377,8 +3577,14 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
       )}`,
     });
 
-    setSalAmount('');
-    setSalReason('');
+    resetSalaryForm();
+  };
+
+  const handleEditSalaryLog = (log) => {
+    setEditingSalId(log.id);
+    setSalDate(log.date);
+    setSalAmount(formatIndianInput(log.amount, true));
+    setSalReason(log.reason || '');
   };
 
   const handleDeleteSalaryLog = (salId) => {
@@ -3390,13 +3596,34 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
           : emp
       )
     );
+    if (editingSalId === salId) resetSalaryForm();
     setConfirmDeleteLogId(null);
   };
 
-  const handleAddAbsence = (e) => {
+  const handleSaveAbsence = (e) => {
     e.preventDefault();
     if (!selectedEmp || !firstAbsentDate || !returnDate || returnDate < firstAbsentDate) return;
     const days = calcDaysBetween(firstAbsentDate, returnDate);
+
+    if (editingAbsId) {
+      const updatedAbs = selectedEmp.absenceLogs.map((a) =>
+        a.id === editingAbsId
+          ? {
+              ...a,
+              firstAbsentDate,
+              returnDate,
+              days,
+              reason: absReason.trim() || 'Personal leave',
+            }
+          : a
+      );
+      setEmployees((prev) =>
+        prev.map((emp) => (emp.id === selectedEmp.id ? { ...emp, absenceLogs: updatedAbs } : emp))
+      );
+      resetAbsenceForm();
+      return;
+    }
+
     const entry = {
       id: `abs-${Date.now()}`,
       firstAbsentDate,
@@ -3420,7 +3647,14 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
       )}\n• Total Absent Days: ${days} day(s)\n• Reason: ${entry.reason}`,
     });
 
-    setAbsReason('');
+    resetAbsenceForm();
+  };
+
+  const handleEditAbsenceLog = (abs) => {
+    setEditingAbsId(abs.id);
+    setFirstAbsentDate(abs.firstAbsentDate);
+    setReturnDate(abs.returnDate);
+    setAbsReason(abs.reason || '');
   };
 
   const handleDeleteAbsenceLog = (absId) => {
@@ -3432,6 +3666,7 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
           : emp
       )
     );
+    if (editingAbsId === absId) resetAbsenceForm();
     setConfirmDeleteLogId(null);
   };
 
@@ -3458,7 +3693,10 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-bold text-slate-900">Employee Folders ({employees.length})</h2>
         <button
-          onClick={() => setShowNewEmpForm(!showNewEmpForm)}
+          onClick={() => {
+            setShowNewEmpForm(!showNewEmpForm);
+            setIsEditingEmpFolder(false);
+          }}
           className="px-3 py-1.5 bg-emerald-800 text-white rounded-xl text-xs font-bold shadow"
         >
           {showNewEmpForm ? 'Close Form' : '+ Onboard Employee'}
@@ -3600,6 +3838,9 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
               key={emp.id}
               onClick={() => {
                 setSelectedEmpId(emp.id);
+                setIsEditingEmpFolder(false);
+                resetSalaryForm();
+                resetAbsenceForm();
                 setConfirmDeleteEmpId(null);
               }}
               className={`px-3.5 py-2 rounded-2xl text-xs font-bold whitespace-nowrap border transition-all ${
@@ -3625,59 +3866,199 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
         return (
           <div className="space-y-3">
             <div className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-base font-extrabold text-slate-900">{selectedEmp.name}</h3>
-                  <p className="text-[11px] text-slate-500">{selectedEmp.role}</p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span
-                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
-                      isExpired
-                        ? 'bg-rose-100 text-rose-800'
-                        : daysLeft <= 30
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-emerald-100 text-emerald-800'
-                    }`}
-                  >
-                    {isExpired ? 'Tenure Expired' : `${daysLeft} days left`}
-                  </span>
-                  {confirmDeleteEmpId === selectedEmp.id ? (
+              {isEditingEmpFolder ? (
+                <form onSubmit={handleSaveEmployeeFolder} className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-extrabold text-emerald-900 uppercase">
+                      Edit Employee Folder
+                    </h3>
                     <button
-                      onClick={() => handleDeleteEmployeeFolder(selectedEmp.id)}
-                      className="px-2.5 py-1 bg-rose-600 text-white rounded-lg text-[10px] font-bold shadow"
+                      type="button"
+                      onClick={() => setIsEditingEmpFolder(false)}
+                      className="text-xs font-semibold text-slate-500 underline"
                     >
-                      Confirm Delete
+                      Cancel
                     </button>
-                  ) : (
-                    <button
-                      onClick={() => setConfirmDeleteEmpId(selectedEmp.id)}
-                      className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg border border-rose-200"
-                      title="Delete Employee Folder"
-                    >
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                    </button>
-                  )}
-                </div>
-              </div>
+                  </div>
 
-              <div className="bg-slate-50 rounded-xl p-2.5 text-[11px] space-y-1 border border-slate-100">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Phone / WhatsApp:</span>
-                  <span className="font-bold text-slate-800">
-                    {selectedEmp.phone}
-                    {!selectedEmp.sameWhatsapp && ` (WA: ${selectedEmp.whatsappPhone})`}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">1-Year Tenure Window:</span>
-                  <span className="font-bold text-slate-800">
-                    {formatDateDisplay(selectedEmp.doj)} → {formatDateDisplay(tenureEnd)}
-                  </span>
-                </div>
-              </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                        Full Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={editEmpName}
+                        onChange={(e) => setEditEmpName(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                        Phone Number *
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        value={editEmpPhone}
+                        onChange={(e) => setEditEmpPhone(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-emerald-900">
+                        Same number for WhatsApp?
+                      </span>
+                      <div className="flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setEditEmpSameWa(true)}
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            editEmpSameWa ? 'bg-emerald-700 text-white' : 'bg-white text-slate-700'
+                          }`}
+                        >
+                          Yes
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditEmpSameWa(false)}
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            !editEmpSameWa ? 'bg-emerald-700 text-white' : 'bg-white text-slate-700'
+                          }`}
+                        >
+                          No (Alt)
+                        </button>
+                      </div>
+                    </div>
+                    {!editEmpSameWa && (
+                      <input
+                        type="tel"
+                        required
+                        placeholder="WhatsApp number"
+                        value={editEmpWaPhone}
+                        onChange={(e) => setEditEmpWaPhone(e.target.value)}
+                        className="w-full px-2 py-1 rounded-lg border border-emerald-300 text-xs bg-white"
+                      />
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                        Date of Joining *
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={editEmpDoj}
+                        onChange={(e) => setEditEmpDoj(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                        Yearly Salary (₹) *
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        value={editEmpYearlySal}
+                        onChange={(e) => setEditEmpYearlySal(formatIndianInput(e.target.value))}
+                        className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-1">
+                      Role / Responsibility
+                    </label>
+                    <input
+                      type="text"
+                      value={editEmpRole}
+                      onChange={(e) => setEditEmpRole(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-2 bg-emerald-700 text-white rounded-xl text-xs font-bold shadow"
+                  >
+                    Save Folder Changes
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-extrabold text-slate-900">{selectedEmp.name}</h3>
+                      <p className="text-[11px] text-slate-500">{selectedEmp.role}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                          isExpired
+                            ? 'bg-rose-100 text-rose-800'
+                            : daysLeft <= 30
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        {isExpired ? 'Tenure Expired' : `${daysLeft} days left`}
+                      </span>
+                      <button
+                        onClick={() => startEditEmployeeFolder(selectedEmp)}
+                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-200"
+                        title="Edit Employee Folder"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                        </svg>
+                      </button>
+                      {confirmDeleteEmpId === selectedEmp.id ? (
+                        <button
+                          onClick={() => handleDeleteEmployeeFolder(selectedEmp.id)}
+                          className="px-2.5 py-1 bg-rose-600 text-white rounded-lg text-[10px] font-bold shadow"
+                        >
+                          Confirm Delete
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmDeleteEmpId(selectedEmp.id)}
+                          className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg border border-rose-200"
+                          title="Delete Employee Folder"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-50 rounded-xl p-2.5 text-[11px] space-y-1 border border-slate-100">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Phone / WhatsApp:</span>
+                      <span className="font-bold text-slate-800">
+                        {selectedEmp.phone}
+                        {!selectedEmp.sameWhatsapp && ` (WA: ${selectedEmp.whatsappPhone})`}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">1-Year Tenure Window:</span>
+                      <span className="font-bold text-slate-800">
+                        {formatDateDisplay(selectedEmp.doj)} → {formatDateDisplay(tenureEnd)}
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
 
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="bg-emerald-50 rounded-xl p-2 border border-emerald-100">
@@ -3735,10 +4116,23 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
             {subTab === 'salary' && (
               <div className="space-y-3">
                 <form
-                  onSubmit={handleAddSalary}
+                  onSubmit={handleSaveSalary}
                   className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2.5"
                 >
-                  <h4 className="text-xs font-bold text-slate-800">Record Salary Disbursal</h4>
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-800">
+                      {editingSalId ? 'Edit Salary Disbursal' : 'Record Salary Disbursal'}
+                    </h4>
+                    {editingSalId && (
+                      <button
+                        type="button"
+                        onClick={resetSalaryForm}
+                        className="text-[11px] font-semibold text-rose-600 underline"
+                      >
+                        Cancel Edit
+                      </button>
+                    )}
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 mb-1">Date</label>
@@ -3779,7 +4173,7 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
                     type="submit"
                     className="w-full py-2.5 bg-emerald-700 text-white rounded-xl text-xs font-bold"
                   >
-                    Save Salary Entry & Notify Mobile
+                    {editingSalId ? 'Update Salary Entry' : 'Save Salary Entry & Notify Mobile'}
                   </button>
                 </form>
 
@@ -3835,7 +4229,11 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
                     selectedEmp.salaryLogs.map((l) => (
                       <div
                         key={l.id}
-                        className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex justify-between items-center text-xs gap-2"
+                        className={`p-2.5 rounded-xl border flex justify-between items-center text-xs gap-2 ${
+                          editingSalId === l.id
+                            ? 'bg-emerald-50/70 border-emerald-400 ring-1 ring-emerald-300'
+                            : 'bg-slate-50 border-slate-100'
+                        }`}
                       >
                         <div>
                           <p className="font-bold text-slate-800">{formatDateDisplay(l.date)}</p>
@@ -3845,6 +4243,15 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
                           <span className="font-extrabold text-emerald-800">
                             {formatCurrency(l.amount)}
                           </span>
+                          <button
+                            onClick={() => handleEditSalaryLog(l)}
+                            className="p-1 rounded bg-white hover:bg-slate-200 text-slate-700 border border-slate-200"
+                            title="Edit Salary Entry"
+                          >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                            </svg>
+                          </button>
                           {confirmDeleteLogId === l.id ? (
                             <button
                               onClick={() => handleDeleteSalaryLog(l.id)}
@@ -3874,14 +4281,27 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
             {subTab === 'absence' && (
               <div className="space-y-3">
                 <form
-                  onSubmit={handleAddAbsence}
+                  onSubmit={handleSaveAbsence}
                   className="bg-white rounded-2xl p-3.5 border border-slate-200 space-y-2.5"
                 >
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-slate-800">Log Employee Absence</h4>
-                    <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800">
-                      Absent: {computedAbsentDays} day{computedAbsentDays === 1 ? '' : 's'}
-                    </span>
+                    <h4 className="text-xs font-bold text-slate-800">
+                      {editingAbsId ? 'Edit Absence Entry' : 'Log Employee Absence'}
+                    </h4>
+                    <div className="flex items-center gap-2">
+                      {editingAbsId && (
+                        <button
+                          type="button"
+                          onClick={resetAbsenceForm}
+                          className="text-[11px] font-semibold text-rose-600 underline"
+                        >
+                          Cancel Edit
+                        </button>
+                      )}
+                      <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800">
+                        Absent: {computedAbsentDays} day{computedAbsentDays === 1 ? '' : 's'}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -3931,7 +4351,7 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
                     type="submit"
                     className="w-full py-2.5 bg-rose-700 text-white rounded-xl text-xs font-bold"
                   >
-                    Save Absence & Send SMS/WhatsApp
+                    {editingAbsId ? 'Update Absence Entry' : 'Save Absence & Send SMS/WhatsApp'}
                   </button>
                 </form>
 
@@ -3988,7 +4408,11 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
                     selectedEmp.absenceLogs.map((a) => (
                       <div
                         key={a.id}
-                        className="p-2.5 rounded-xl bg-rose-50/60 border border-rose-100 flex justify-between items-center text-xs gap-2"
+                        className={`p-2.5 rounded-xl border flex justify-between items-center text-xs gap-2 ${
+                          editingAbsId === a.id
+                            ? 'bg-rose-100/70 border-rose-400 ring-1 ring-rose-300'
+                            : 'bg-rose-50/60 border-rose-100'
+                        }`}
                       >
                         <div>
                           <p className="font-bold text-slate-800">
@@ -4000,6 +4424,15 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
                           <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 font-extrabold text-[11px]">
                             {a.days} day{a.days === 1 ? '' : 's'}
                           </span>
+                          <button
+                            onClick={() => handleEditAbsenceLog(a)}
+                            className="p-1 rounded bg-white hover:bg-slate-200 text-slate-700 border border-slate-200"
+                            title="Edit Absence Entry"
+                          >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                            </svg>
+                          </button>
                           {confirmDeleteLogId === a.id ? (
                             <button
                               onClick={() => handleDeleteAbsenceLog(a.id)}

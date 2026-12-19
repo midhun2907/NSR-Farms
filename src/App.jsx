@@ -2843,7 +2843,7 @@ function ExpensesView({
   selectedFY,
   expenses,
   setExpenses,
-  onDeleteExpense
+  onDeleteExpense,
   fields,
   onAddField,
   farmCats,

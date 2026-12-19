@@ -1805,10 +1805,40 @@ function DailyWagesView({
 
   return (
     <div className="space-y-4">
+	{/* FY Summary Banner */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5">
+        <div className="rounded-lg bg-white border border-emerald-100 px-3.5 py-2.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Men ({selectedFY})
+          </div>
+          <div className="text-lg font-bold text-slate-900 mt-0.5">
+            {Number(wageBannerStats?.men || 0).toLocaleString('en-IN')}
+          </div>
+        </div>
+
+        <div className="rounded-lg bg-white border border-emerald-100 px-3.5 py-2.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Women ({selectedFY})
+          </div>
+          <div className="text-lg font-bold text-slate-900 mt-0.5">
+            {Number(wageBannerStats?.women || 0).toLocaleString('en-IN')}
+          </div>
+        </div>
+
+        <div className="rounded-lg bg-white border border-emerald-100 px-3.5 py-2.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Total Amount ({selectedFY})
+          </div>
+          <div className="text-lg font-bold text-emerald-800 mt-0.5">
+            {formatCurrency(wageBannerStats?.totalAmount || 0)}
+          </div>
+        </div>
+      </div>
       <form
         onSubmit={handleSubmit}
         className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-3.5"
       >
+</div>
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-900">
             {editingId ? 'Edit Daily Wage Entry' : 'New Daily Wage Entry'}

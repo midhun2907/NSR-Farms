@@ -4296,7 +4296,7 @@ function EmployeesView({ today, employees, setEmployees, onDeleteEmployee, onTri
                       className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs"
                     />
                   </div>
-
+				 </div>
                   <button
                     type="submit"
                     className="w-full py-2 bg-emerald-700 text-white rounded-xl text-xs font-bold shadow"

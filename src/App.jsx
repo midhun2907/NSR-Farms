@@ -824,7 +824,8 @@ export default function App() {
           const currentIds = items.map((i) => i.id);
           const deletedIds = (prevIdsRef.current[keyName] || []).filter((id) => !currentIds.includes(id));
           if (deletedIds.length > 0) {
-            await supabase.from(table).delete().in('id', deletedIds);
+            const { error: deleteError } = await supabase.from(table).delete().in('id', deletedIds);
+            if (deleteError) throw deleteError;
           }
           if (items.length > 0) {
             const { error } = await supabase.from(table).upsert(items.map(mapper), { onConflict: 'id' });
@@ -2833,6 +2834,7 @@ function ExpensesView({
   const switchFolder = (folder) => {
     setActiveFolder(folder);
     setEditingId(null);
+    setConfirmDeleteId(null);
     setFilterCat('ALL');
     setFilterField('ALL');
     setField('');
@@ -3338,6 +3340,15 @@ function ExpensesView({
                       <button
                         onClick={() => {
                           setExpenses((prev) => prev.filter((item) => item.id !== e.id));
+                          if (editingId === e.id) {
+                            setEditingId(null);
+                            setDate(today);
+                            setField('');
+                            setDescription('');
+                            setAmount('');
+                            setImage('');
+                            setErrorMsg('');
+                          }
                           setConfirmDeleteId(null);
                         }}
                         className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold"
@@ -4096,7 +4107,7 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
 
             <div className="grid grid-cols-2 gap-2 bg-slate-200/80 p-1 rounded-2xl">
               <button
-                onClick={() => setSubTab('salary')}
+                onClick={() => { setSubTab('salary'); setConfirmDeleteLogId(null); }}
                 className={`py-2 rounded-xl text-xs font-bold ${
                   subTab === 'salary' ? 'bg-white text-emerald-900 shadow' : 'text-slate-600'
                 }`}
@@ -4104,7 +4115,7 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
                 Salary Track ({selectedEmp.salaryLogs.length})
               </button>
               <button
-                onClick={() => setSubTab('absence')}
+                onClick={() => { setSubTab('absence'); setConfirmDeleteLogId(null); }}
                 className={`py-2 rounded-xl text-xs font-bold ${
                   subTab === 'absence' ? 'bg-white text-rose-800 shadow' : 'text-slate-600'
                 }`}

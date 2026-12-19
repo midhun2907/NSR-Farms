@@ -1,3 +1,5 @@
+import PDFDocument from "pdfkit";
+
 const {
   SUPABASE_URL,
   SUPABASE_SERVICE_ROLE_KEY,
@@ -28,7 +30,7 @@ function getIstParts(now = new Date()) {
     y: ist.getUTCFullYear(),
     m: ist.getUTCMonth() + 1,
     d: ist.getUTCDate(),
-    dow: ist.getUTCDay(), // 1 = Mon
+    dow: ist.getUTCDay(),
   };
 }
 
@@ -36,7 +38,6 @@ function getWindows(forceCadence, now = new Date()) {
   const { y, m, d, dow } = getIstParts(now);
   const all = [];
 
-  // Weekly: previous Mon–Sun (runs Monday)
   const wkEnd = new Date(Date.UTC(y, m - 1, d - ((dow + 6) % 7) - 1));
   const wkStart = new Date(Date.UTC(y, m - 1, new Date(wkEnd).getUTCDate() - 6));
   all.push({
@@ -47,7 +48,6 @@ function getWindows(forceCadence, now = new Date()) {
     due: dow === 1,
   });
 
-  // Bi-monthly: 1st (prev 16–end) and 16th (1–15)
   const biStart = d >= 16 ? new Date(Date.UTC(y, m - 1, 1)) : new Date(Date.UTC(y, m - 2, 16));
   const biEnd = d >= 16 ? new Date(Date.UTC(y, m - 1, 15)) : new Date(Date.UTC(y, m - 1, 0));
   all.push({
@@ -58,7 +58,6 @@ function getWindows(forceCadence, now = new Date()) {
     due: d === 1 || d === 16,
   });
 
-  // Monthly: previous calendar month (runs 1st)
   const moStart = new Date(Date.UTC(y, m - 2, 1));
   const moEnd = new Date(Date.UTC(y, m - 1, 0));
   all.push({
@@ -69,7 +68,6 @@ function getWindows(forceCadence, now = new Date()) {
     due: d === 1,
   });
 
-  // Quarterly (June–May FY): Jun, Sep, Dec, Mar on 1st
   const qStart = new Date(Date.UTC(y, m - 4, 1));
   const qEnd = new Date(Date.UTC(y, m - 1, 0));
   all.push({
@@ -80,7 +78,6 @@ function getWindows(forceCadence, now = new Date()) {
     due: d === 1 && [3, 6, 9, 12].includes(m),
   });
 
-  // Half-yearly (June–May FY): Jun, Dec on 1st
   const hStart = new Date(Date.UTC(y, m - 7, 1));
   const hEnd = new Date(Date.UTC(y, m - 1, 0));
   all.push({
@@ -91,7 +88,6 @@ function getWindows(forceCadence, now = new Date()) {
     due: d === 1 && (m === 6 || m === 12),
   });
 
-  // Annual (June–May FY): Jun 1
   const fyStartYear = m >= 6 ? y - 1 : y - 2;
   all.push({
     cadence: "annual",
@@ -135,14 +131,57 @@ async function recordSent(cadence, key) {
   }
 }
 
-function toCsv(rows) {
-  if (!rows.length) return "";
-  const cols = Object.keys(rows[0]);
-  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  return [
-    cols.map(esc).join(","),
-    ...rows.map((r) => cols.map((c) => esc(r[c])).join(",")),
-  ].join("\n");
+function buildReportPdf({ cadence, key, start, end, wageTotals, sales, salesTotal, expenses, expenseTotal }) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ margin: 40, size: "A4" });
+    const chunks = [];
+    doc.on("data", (c) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+
+    doc.fontSize(18).text("NSR Farms — Financial Report", { underline: false });
+    doc.moveDown(0.3);
+    doc.fontSize(11).fillColor("#444444");
+    doc.text(`Cadence: ${cadence.replace("_", "-")}   |   Period: ${start} to ${end}   |   Key: ${key}`);
+    doc.moveDown(1);
+
+    doc.fillColor("#000000").fontSize(13).text("Summary");
+    doc.moveDown(0.4);
+    doc.fontSize(11);
+    doc.text(`Wages: Men ${wageTotals.men.toLocaleString("en-IN")} | Women ${wageTotals.women.toLocaleString("en-IN")} | Total ${fmtINR(wageTotals.amount)}`);
+    doc.text(`Cocoa Sales: ${sales.length} entries | Total ${fmtINR(salesTotal)}`);
+    doc.text(`Expenses: ${expenses.length} entries | Total ${fmtINR(expenseTotal)}`);
+    doc.text(`Net (Sales - Wages - Expenses): ${fmtINR(salesTotal - wageTotals.amount - expenseTotal)}`);
+
+    const addSection = (title, rows, formatter) => {
+      doc.moveDown(1);
+      doc.fontSize(12).fillColor("#000000").text(`${title} (${rows.length})`);
+      doc.moveDown(0.3);
+      doc.fontSize(9.5).fillColor("#222222");
+      if (!rows.length) {
+        doc.text("No entries in this period.");
+        return;
+      }
+      for (const r of rows.slice(0, 60)) {
+        doc.text(formatter(r));
+      }
+      if (rows.length > 60) {
+        doc.text(`...and ${rows.length - 60} more entries.`);
+      }
+    };
+
+    addSection("Wages", wages, (r) =>
+      `${r.date ?? ""} — M:${r.men_count ?? 0} W:${r.women_count ?? 0} — ${fmtINR(r.total_amount ?? 0)}`
+    );
+    addSection("Cocoa Sales", sales, (r) =>
+      `${r.date ?? ""} — ${r.buyer_name ?? r.notes ?? "Sale"} — ${fmtINR(r.total_amount ?? r.amount ?? 0)}`
+    );
+    addSection("Expenses", expenses, (r) =>
+      `${r.date ?? ""} — ${r.category ?? r.title ?? "Expense"} — ${fmtINR(r.amount ?? 0)}`
+    );
+
+    doc.end();
+  });
 }
 
 async function main() {
@@ -197,27 +236,37 @@ async function main() {
         <tr><td>Cocoa Sales</td><td>${sales.length} entries</td><td>${fmtINR(salesTotal)}</td></tr>
         <tr><td>Expenses</td><td>${expenses.length} entries</td><td>${fmtINR(expenseTotal)}</td></tr>
       </table>
+      <p>PDF report attached.</p>
     `;
 
+    const pdfBuffer = await buildReportPdf({
+      cadence: w.cadence,
+      key: w.key,
+      start: w.start,
+      end: w.end,
+      wageTotals,
+      sales,
+      salesTotal,
+      expenses,
+      expenseTotal,
+    });
+
     if (DRY_RUN === "true") {
-      console.log("DRY RUN:", subject, { wageTotals, salesTotal, expenseTotal });
+      console.log("DRY RUN:", subject, {
+        wageTotals,
+        salesTotal,
+        expenseTotal,
+        pdfBytes: pdfBuffer.length,
+      });
       continue;
     }
 
     const attachments = [
       {
-        filename: `wages_${w.key}.csv`,
-        content: Buffer.from(toCsv(wages)).toString("base64"),
+        filename: `NSR_Farms_${w.cadence}_${w.key}.pdf`,
+        content: pdfBuffer.toString("base64"),
       },
-      {
-        filename: `cocoa_sales_${w.key}.csv`,
-        content: Buffer.from(toCsv(sales)).toString("base64"),
-      },
-      {
-        filename: `expenses_${w.key}.csv`,
-        content: Buffer.from(toCsv(expenses)).toString("base64"),
-      },
-    ].filter((a) => a.content.length > 0);
+    ];
 
     const mailRes = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -241,7 +290,7 @@ async function main() {
     }
 
     await recordSent(w.cadence, w.key);
-    console.log(`Sent ${w.cadence} ${w.key}`);
+    console.log(`Sent ${w.cadence} ${w.key} with PDF`);
   }
 }
 

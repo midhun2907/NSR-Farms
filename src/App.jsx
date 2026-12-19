@@ -1865,14 +1865,53 @@ function DailyWagesView({
             <label className="block text-[11px] font-bold text-slate-600 mb-1">
               Work Date (No Future) *
             </label>
-            <input
-              type="date"
-              max={today}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-              className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
-            />
+            <div className="relative flex items-center">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="dd-mm-yyyy"
+                    maxLength={10}
+                    value={
+                      /^\d{4}-\d{2}-\d{2}$/.test(date || "")
+                        ? `${date.slice(8, 10)}-${date.slice(5, 7)}-${date.slice(0, 4)}`
+                        : date || ""
+                    }
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                      let masked = digits;
+                      if (digits.length > 4) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+                      } else if (digits.length > 2) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+                      }
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(masked);
+                      if (m) {
+                        const iso = `${m[3]}-${m[2]}-${m[1]}`;
+                        if (!today || iso <= today) setDate(iso);
+                      } else {
+                        setDate(masked);
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(e.target.value.trim());
+                      if (m) {
+                        const iso = `${m[3]}-${m[2]}-${m[1]}`;
+                        if (!today || iso <= today) setDate(iso);
+                      }
+                    }}
+                    required
+                    className="w-full pr-8 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
+                  />
+                  <input
+                    type="date"
+                    max={today}
+                    value={/^\d{4}-\d{2}-\d{2}$/.test(date || "") ? date : ""}
+                    onChange={(e) => setDate(e.target.value)}
+                    aria-label="Pick Work Date"
+                    className="absolute right-2 w-5 h-5 opacity-0 cursor-pointer"
+                  />
+                  <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">📅</span>
+                </div>
           </div>
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">Payment Status</label>
@@ -2633,14 +2672,53 @@ function CocoaSalesView({
           <label className="block text-[11px] font-bold text-slate-600 mb-1">
             Sale Date (No Future) *
           </label>
-          <input
-            type="date"
-            max={today}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            required
-            className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
-          />
+          <div className="relative flex items-center">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="dd-mm-yyyy"
+                    maxLength={10}
+                    value={
+                      /^\d{4}-\d{2}-\d{2}$/.test(date || "")
+                        ? `${date.slice(8, 10)}-${date.slice(5, 7)}-${date.slice(0, 4)}`
+                        : date || ""
+                    }
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                      let masked = digits;
+                      if (digits.length > 4) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+                      } else if (digits.length > 2) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+                      }
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(masked);
+                      if (m) {
+                        const iso = `${m[3]}-${m[2]}-${m[1]}`;
+                        if (!today || iso <= today) setDate(iso);
+                      } else {
+                        setDate(masked);
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(e.target.value.trim());
+                      if (m) {
+                        const iso = `${m[3]}-${m[2]}-${m[1]}`;
+                        if (!today || iso <= today) setDate(iso);
+                      }
+                    }}
+                    required
+                    className="w-full pr-8 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
+                  />
+                  <input
+                    type="date"
+                    max={today}
+                    value={/^\d{4}-\d{2}-\d{2}$/.test(date || "") ? date : ""}
+                    onChange={(e) => setDate(e.target.value)}
+                    aria-label="Pick Sale Date"
+                    className="absolute right-2 w-5 h-5 opacity-0 cursor-pointer"
+                  />
+                  <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">📅</span>
+                </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
@@ -3194,15 +3272,53 @@ function ExpensesView({
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">Date *</label>
-            <input
-              type="date"
-              max={today}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-              className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
-            />
-          </div>
+<div className="relative flex items-center">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="dd-mm-yyyy"
+                    maxLength={10}
+                    value={
+                      /^\d{4}-\d{2}-\d{2}$/.test(date || "")
+                        ? `${date.slice(8, 10)}-${date.slice(5, 7)}-${date.slice(0, 4)}`
+                        : date || ""
+                    }
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                      let masked = digits;
+                      if (digits.length > 4) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+                      } else if (digits.length > 2) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+                      }
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(masked);
+                      if (m) {
+                        const iso = `${m[3]}-${m[2]}-${m[1]}`;
+                        if (!today || iso <= today) setDate(iso);
+                      } else {
+                        setDate(masked);
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(e.target.value.trim());
+                      if (m) {
+                        const iso = `${m[3]}-${m[2]}-${m[1]}`;
+                        if (!today || iso <= today) setDate(iso);
+                      }
+                    }}
+                    required
+                    className="w-full pr-8 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
+                  />
+                  <input
+                    type="date"
+                    max={today}
+                    value={/^\d{4}-\d{2}-\d{2}$/.test(date || "") ? date : ""}
+                    onChange={(e) => setDate(e.target.value)}
+                    aria-label="Pick Expense Date"
+                    className="absolute right-2 w-5 h-5 opacity-0 cursor-pointer"
+                  />
+                  <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">📅</span>
+                </div>
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">Amount (₹) *</label>
             <input
@@ -3902,13 +4018,50 @@ function EmployeesView({ today, employees, setEmployees, onDeleteEmployee, onTri
               <label className="block text-[11px] font-bold text-slate-600 mb-1">
                 Date of Joining *
               </label>
-              <input
-                type="date"
-                required
-                value={doj}
-                onChange={(e) => setDoj(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
-              />
+              <div className="relative flex items-center">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="dd-mm-yyyy"
+                    maxLength={10}
+                    value={
+                      /^\d{4}-\d{2}-\d{2}$/.test(doj || "")
+                        ? `${doj.slice(8, 10)}-${doj.slice(5, 7)}-${doj.slice(0, 4)}`
+                        : doj || ""
+                    }
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                      let masked = digits;
+                      if (digits.length > 4) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+                      } else if (digits.length > 2) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+                      }
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(masked);
+                      if (m) {
+                        setDoj(`${m[3]}-${m[2]}-${m[1]}`);
+                      } else {
+                        setDoj(masked);
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(e.target.value.trim());
+                      if (m) {
+                        setDoj(`${m[3]}-${m[2]}-${m[1]}`);
+                      }
+                    }}
+                    required
+                    className="w-full pr-8 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
+                  />
+                  <input
+                    type="date"
+                    value={/^\d{4}-\d{2}-\d{2}$/.test(doj || "") ? doj : ""}
+                    onChange={(e) => setDoj(e.target.value)}
+                    aria-label="Pick Date of Joining"
+                    className="absolute right-2 w-5 h-5 opacity-0 cursor-pointer"
+                  />
+                  <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">📅</span>
+                </div>
             </div>
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">
@@ -4072,13 +4225,49 @@ function EmployeesView({ today, employees, setEmployees, onDeleteEmployee, onTri
                       <label className="block text-[10px] font-bold text-slate-600 mb-1">
                         Date of Joining *
                       </label>
-                      <input
-                        type="date"
-                        required
-                        value={editEmpDoj}
-                        onChange={(e) => setEditEmpDoj(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold"
-                      />
+<div className="relative flex items-center">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="dd-mm-yyyy"
+                    maxLength={10}
+                    value={
+                      /^\d{4}-\d{2}-\d{2}$/.test(editEmpDoj || "")
+                        ? `${editEmpDoj.slice(8, 10)}-${editEmpDoj.slice(5, 7)}-${editEmpDoj.slice(0, 4)}`
+                        : editEmpDoj || ""
+                    }
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                      let masked = digits;
+                      if (digits.length > 4) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+                      } else if (digits.length > 2) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+                      }
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(masked);
+                      if (m) {
+                        setEditEmpDoj(`${m[3]}-${m[2]}-${m[1]}`);
+                      } else {
+                        setEditEmpDoj(masked);
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(e.target.value.trim());
+                      if (m) {
+                        setEditEmpDoj(`${m[3]}-${m[2]}-${m[1]}`);
+                      }
+                    }}
+                    required
+                    className="w-full pr-8 px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold"
+                  />
+                  <input
+                    type="date"
+                    value={/^\d{4}-\d{2}-\d{2}$/.test(editEmpDoj || "") ? editEmpDoj : ""}
+                    onChange={(e) => setEditEmpDoj(e.target.value)}
+                    aria-label="Pick Edit Date of Joining"
+                    className="absolute right-2 w-5 h-5 opacity-0 cursor-pointer"
+                  />
+                  <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">📅</span>
                     </div>
                     <div>
                       <label className="block text-[10px] font-bold text-slate-600 mb-1">
@@ -4430,25 +4619,104 @@ function EmployeesView({ today, employees, setEmployees, onDeleteEmployee, onTri
                       <label className="block text-[10px] font-bold text-slate-500 mb-1">
                         First Absent Date *
                       </label>
-                      <input
-                        type="date"
-                        value={firstAbsentDate}
-                        onChange={(e) => setFirstAbsentDate(e.target.value)}
-                        className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
-                      />
+                      <div className="relative flex items-center">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="dd-mm-yyyy"
+                    maxLength={10}
+                    value={
+                      /^\d{4}-\d{2}-\d{2}$/.test(firstAbsentDate || "")
+                        ? `${firstAbsentDate.slice(8, 10)}-${firstAbsentDate.slice(5, 7)}-${firstAbsentDate.slice(0, 4)}`
+                        : firstAbsentDate || ""
+                    }
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                      let masked = digits;
+                      if (digits.length > 4) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+                      } else if (digits.length > 2) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+                      }
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(masked);
+                      if (m) {
+                        setFirstAbsentDate(`${m[3]}-${m[2]}-${m[1]}`);
+                      } else {
+                        setFirstAbsentDate(masked);
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(e.target.value.trim());
+                      if (m) {
+                        setFirstAbsentDate(`${m[3]}-${m[2]}-${m[1]}`);
+                      }
+                    }}
+                    className="w-full pr-8 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
+                  />
+                  <input
+                    type="date"
+                    value={/^\d{4}-\d{2}-\d{2}$/.test(firstAbsentDate || "") ? firstAbsentDate : ""}
+                    onChange={(e) => setFirstAbsentDate(e.target.value)}
+                    aria-label="Pick First Absent Date"
+                    className="absolute right-2 w-5 h-5 opacity-0 cursor-pointer"
+                  />
+                  <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">📅</span>
+                </div>
                     </div>
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 mb-1">
                         Returned to Work Date *
                       </label>
-                      <input
-                        type="date"
-                        min={firstAbsentDate}
-                        value={returnDate}
-                        onChange={(e) => setReturnDate(e.target.value)}
-                        className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
-                      />
-                    </div>
+<div className="relative flex items-center">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="dd-mm-yyyy"
+                    maxLength={10}
+                    value={
+                      /^\d{4}-\d{2}-\d{2}$/.test(returnDate || "")
+                        ? `${returnDate.slice(8, 10)}-${returnDate.slice(5, 7)}-${returnDate.slice(0, 4)}`
+                        : returnDate || ""
+                    }
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                      let masked = digits;
+                      if (digits.length > 4) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+                      } else if (digits.length > 2) {
+                        masked = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+                      }
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(masked);
+                      if (m) {
+                        const iso = `${m[3]}-${m[2]}-${m[1]}`;
+                        if (!firstAbsentDate || !/^\d{4}-\d{2}-\d{2}$/.test(firstAbsentDate) || iso >= firstAbsentDate) {
+                          setReturnDate(iso);
+                        }
+                      } else {
+                        setReturnDate(masked);
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(e.target.value.trim());
+                      if (m) {
+                        const iso = `${m[3]}-${m[2]}-${m[1]}`;
+                        if (!firstAbsentDate || !/^\d{4}-\d{2}-\d{2}$/.test(firstAbsentDate) || iso >= firstAbsentDate) {
+                          setReturnDate(iso);
+                        }
+                      }
+                    }}
+                    className="w-full pr-8 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
+                  />
+                  <input
+                    type="date"
+                    min={/^\d{4}-\d{2}-\d{2}$/.test(firstAbsentDate || "") ? firstAbsentDate : undefined}
+                    value={/^\d{4}-\d{2}-\d{2}$/.test(returnDate || "") ? returnDate : ""}
+                    onChange={(e) => setReturnDate(e.target.value)}
+                    aria-label="Pick Returned to Work Date"
+                    className="absolute right-2 w-5 h-5 opacity-0 cursor-pointer"
+                  />
+                  <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">📅</span>
+                </div>                    </div>
                   </div>
                   <p className="text-[10px] text-slate-500">
                     Counts calendar days absent before return date (e.g., 18 Nov to 28 Nov = 10 days).
@@ -4847,38 +5115,148 @@ function ContractsView({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5">
-            <div>
-              <label className="block text-[10px] font-bold text-slate-600 mb-1">Start Date</label>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="w-full px-2 py-1.5 rounded-xl border border-slate-300 text-[11px]"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-slate-600 mb-1">End Date</label>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-full px-2 py-1.5 rounded-xl border border-slate-300 text-[11px]"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-rose-700 mb-1">
-                Harvest Cutoff
-              </label>
-              <input
-                type="date"
-                value={harvestCutoffDate}
-                onChange={(e) => setHarvestCutoffDate(e.target.value)}
-                className="w-full px-2 py-1.5 rounded-xl border border-rose-300 text-[11px]"
-              />
-            </div>
-          </div>
-
+<div className="grid grid-cols-3 gap-1.5">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-1">Start Date</label>
+                  <div className="relative flex items-center">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="dd-mm-yyyy"
+                      maxLength={10}
+                      value={
+                        /^\d{4}-\d{2}-\d{2}$/.test(startDate || "")
+                          ? `${startDate.slice(8, 10)}-${startDate.slice(5, 7)}-${startDate.slice(0, 4)}`
+                          : startDate || ""
+                      }
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                        let masked = digits;
+                        if (digits.length > 4) {
+                          masked = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+                        } else if (digits.length > 2) {
+                          masked = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+                        }
+                        const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(masked);
+                        if (m) {
+                          setStartDate(`${m[3]}-${m[2]}-${m[1]}`);
+                        } else {
+                          setStartDate(masked);
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(e.target.value.trim());
+                        if (m) {
+                          setStartDate(`${m[3]}-${m[2]}-${m[1]}`);
+                        }
+                      }}
+                      className="w-full pr-6 px-2 py-1.5 rounded-xl border border-slate-300 text-[11px]"
+                    />
+                    <input
+                      type="date"
+                      value={/^\d{4}-\d{2}-\d{2}$/.test(startDate || "") ? startDate : ""}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      aria-label="Pick Start Date"
+                      className="absolute right-1.5 w-4 h-4 opacity-0 cursor-pointer"
+                    />
+                    <span className="pointer-events-none absolute right-2 text-[10px] text-slate-500">📅</span>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 mb-1">End Date</label>
+                  <div className="relative flex items-center">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="dd-mm-yyyy"
+                      maxLength={10}
+                      value={
+                        /^\d{4}-\d{2}-\d{2}$/.test(endDate || "")
+                          ? `${endDate.slice(8, 10)}-${endDate.slice(5, 7)}-${endDate.slice(0, 4)}`
+                          : endDate || ""
+                      }
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                        let masked = digits;
+                        if (digits.length > 4) {
+                          masked = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+                        } else if (digits.length > 2) {
+                          masked = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+                        }
+                        const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(masked);
+                        if (m) {
+                          setEndDate(`${m[3]}-${m[2]}-${m[1]}`);
+                        } else {
+                          setEndDate(masked);
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(e.target.value.trim());
+                        if (m) {
+                          setEndDate(`${m[3]}-${m[2]}-${m[1]}`);
+                        }
+                      }}
+                      className="w-full pr-6 px-2 py-1.5 rounded-xl border border-slate-300 text-[11px]"
+                    />
+                    <input
+                      type="date"
+                      value={/^\d{4}-\d{2}-\d{2}$/.test(endDate || "") ? endDate : ""}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      aria-label="Pick End Date"
+                      className="absolute right-1.5 w-4 h-4 opacity-0 cursor-pointer"
+                    />
+                    <span className="pointer-events-none absolute right-2 text-[10px] text-slate-500">📅</span>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-rose-700 mb-1">
+                    Harvest Cutoff
+                  </label>
+                  <div className="relative flex items-center">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="dd-mm-yyyy"
+                      maxLength={10}
+                      value={
+                        /^\d{4}-\d{2}-\d{2}$/.test(harvestCutoffDate || "")
+                          ? `${harvestCutoffDate.slice(8, 10)}-${harvestCutoffDate.slice(5, 7)}-${harvestCutoffDate.slice(0, 4)}`
+                          : harvestCutoffDate || ""
+                      }
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                        let masked = digits;
+                        if (digits.length > 4) {
+                          masked = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+                        } else if (digits.length > 2) {
+                          masked = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+                        }
+                        const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(masked);
+                        if (m) {
+                          setHarvestCutoffDate(`${m[3]}-${m[2]}-${m[1]}`);
+                        } else {
+                          setHarvestCutoffDate(masked);
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(e.target.value.trim());
+                        if (m) {
+                          setHarvestCutoffDate(`${m[3]}-${m[2]}-${m[1]}`);
+                        }
+                      }}
+                      className="w-full pr-6 px-2 py-1.5 rounded-xl border border-rose-300 text-[11px]"
+                    />
+                    <input
+                      type="date"
+                      value={/^\d{4}-\d{2}-\d{2}$/.test(harvestCutoffDate || "") ? harvestCutoffDate : ""}
+                      onChange={(e) => setHarvestCutoffDate(e.target.value)}
+                      aria-label="Pick Harvest Cutoff Date"
+                      className="absolute right-1.5 w-4 h-4 opacity-0 cursor-pointer"
+                    />
+                    <span className="pointer-events-none absolute right-2 text-[10px] text-slate-500">📅</span>
+                  </div>
+                </div>
+              </div>
           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-2">
             <div className="flex justify-between items-center">
               <span className="text-[11px] font-bold text-slate-700">Installment Schedule</span>

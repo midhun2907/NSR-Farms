@@ -1569,6 +1569,7 @@ function DailyWagesView({
   const [womenRate, setWomenRate] = useState('400');
 
   const [addingFieldTarget, setAddingFieldTarget] = useState(null);
+  
   const [newFieldText, setNewFieldText] = useState('');
   const [addingCatTarget, setAddingCatTarget] = useState(null);
   const [newCatText, setNewCatText] = useState('');
@@ -1705,6 +1706,20 @@ function DailyWagesView({
     });
   }, [wages, filterCategory, filterField, filterStatus]);
 
+  const wageBannerStats = filteredLogs.reduce(
+    (acc, w) => {
+      const men = Number(w?.menCount || 0);
+      const women = Number(w?.womenCount || 0);
+      const amount =
+        men * Number(w?.menRate || 0) + women * Number(w?.womenRate || 0);
+
+      acc.men += men;
+      acc.women += women;
+      acc.totalAmount += amount;
+      return acc;
+    },
+    { men: 0, women: 0, totalAmount: 0 }
+  );
   const handleExportCSV = () => {
     const headers = [
       'Date',

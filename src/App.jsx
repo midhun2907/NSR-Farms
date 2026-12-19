@@ -1406,8 +1406,8 @@ function DashboardView({
             {formatCurrency(wageStats.total)}
           </p>
 		  <p className="text-[11px] text-slate-600 mt-0.5">
-		  Men: <span className="font-semibold text-slate-800">{wageStats.pendingMen}</span> · Women:{' '}
-		  <span className="font-semibold text-slate-800">{wageStats.pendingWomen}</span>
+		  FY Men: <span className="font-semibold text-slate-800">{Number(wageStats.men || 0).toLocaleString('en-IN')}</span> · Women:{' '}
+		  <span className="font-semibold text-slate-800">{Number(wageStats.women || 0).toLocaleString('en-IN')}</span>
 		  </p>
         </div>
       </div>

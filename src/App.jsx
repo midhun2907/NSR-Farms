@@ -1838,7 +1838,7 @@ function DailyWagesView({
         onSubmit={handleSubmit}
         className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-3.5"
       >
-</div>
+
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-900">
             {editingId ? 'Edit Daily Wage Entry' : 'New Daily Wage Entry'}

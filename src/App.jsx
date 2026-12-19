@@ -3319,6 +3319,7 @@ function ExpensesView({
                   />
                   <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">📅</span>
                 </div>
+				</div>
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">Amount (₹) *</label>
             <input

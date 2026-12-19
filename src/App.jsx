@@ -2332,7 +2332,7 @@ function CocoaSalesView({
   selectedFY,
   sales,
   setSales,
-  onDeleteSale
+  onDeleteSale,
   sellers,
   setSellers,
   onOpenLightbox,

@@ -131,7 +131,7 @@ async function recordSent(cadence, key) {
   }
 }
 
-function buildReportPdf({ cadence, key, start, end, wageTotals, sales, salesTotal, expenses, expenseTotal }) {
+function buildReportPdf({ cadence, key, start, end, wages, wageTotals, sales, salesTotal, expenses, expenseTotal }) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 40, size: "A4" });
     const chunks = [];
@@ -244,6 +244,7 @@ async function main() {
       key: w.key,
       start: w.start,
       end: w.end,
+      wages,
       wageTotals,
       sales,
       salesTotal,

@@ -4270,6 +4270,7 @@ function EmployeesView({ today, employees, setEmployees, onDeleteEmployee, onTri
                   />
                   <span className="pointer-events-none absolute right-2.5 text-xs text-slate-500">📅</span>
                     </div>
+				   </div>
                     <div>
                       <label className="block text-[10px] font-bold text-slate-600 mb-1">
                         Yearly Salary (₹) *
@@ -4848,8 +4849,6 @@ function EmployeesView({ today, employees, setEmployees, onDeleteEmployee, onTri
               </div>
             )}
           </div>
-        );
-      })()}
     </div>
   );
 }

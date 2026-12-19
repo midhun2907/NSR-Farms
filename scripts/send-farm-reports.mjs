@@ -381,7 +381,9 @@ async function main() {
   const amt = Number(r.amount_received ?? r.total_amount ?? r.amount ?? qty * rate);
   return sum + amt;
 }, 0);
-
+  const expenseTotal = expenses.reduce(
+  (sum, r) => sum + Number(r.amount ?? r.total_amount ?? 0),
+  0);
     const subject = `NSR Farms ${w.cadence.replace("_", "-")} report (${w.start} to ${w.end})`;
     const html = `
       <h3>NSR Farms Report — ${w.cadence.replace("_", "-")}</h3>

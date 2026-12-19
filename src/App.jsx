@@ -4283,7 +4283,6 @@ function EmployeesView({ today, employees, setEmployees, onDeleteEmployee, onTri
                         className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold"
                       />
                     </div>
-                  </div>
 
                   <div>
                     <label className="block text-[10px] font-bold text-slate-600 mb-1">

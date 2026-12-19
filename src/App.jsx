@@ -750,11 +750,27 @@ export default function App() {
           return;
         }
 
-        if (wRes.data && wRes.data.length > 0) setWages(wRes.data.map(mapWageFromDb));
-        if (cRes.data && cRes.data.length > 0) setCocoaSales(cRes.data.map(mapCocoaFromDb));
-        if (eRes.data && eRes.data.length > 0) setExpenses(eRes.data.map(mapExpenseFromDb));
-        if (empRes.data && empRes.data.length > 0) setEmployees(empRes.data.map(mapEmployeeFromDb));
-        if (conRes.data && conRes.data.length > 0) setContracts(conRes.data.map(mapContractFromDb));
+        const nextWages = (wRes.data || []).map(mapWageFromDb);
+        const nextCocoa = (cRes.data || []).map(mapCocoaFromDb);
+        const nextExpenses = (eRes.data || []).map(mapExpenseFromDb);
+        const nextEmployees = (empRes.data || []).map(mapEmployeeFromDb);
+        const nextContracts = (conRes.data || []).map(mapContractFromDb);
+
+        setWages(nextWages);
+        setCocoaSales(nextCocoa);
+        setExpenses(nextExpenses);
+        setEmployees(nextEmployees);
+        setContracts(nextContracts);
+
+        try {
+          localStorage.setItem('nsr_wages', JSON.stringify(nextWages));
+          localStorage.setItem('nsr_cocoa_sales', JSON.stringify(nextCocoa));
+          localStorage.setItem('nsr_expenses', JSON.stringify(nextExpenses));
+          localStorage.setItem('nsr_employees', JSON.stringify(nextEmployees));
+          localStorage.setItem('nsr_contracts', JSON.stringify(nextContracts));
+        } catch (e) {
+          console.warn('Storage sync warning:', e);
+        }
 
         if (setRes.data && setRes.data.length > 0) {
           setRes.data.forEach((row) => {

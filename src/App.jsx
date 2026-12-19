@@ -1532,7 +1532,7 @@ function DailyWagesView({
   selectedFY,
   wages,
   setWages,
-  onDeleteWage
+  onDeleteWage,
   fields,
   onAddField,
   categories,

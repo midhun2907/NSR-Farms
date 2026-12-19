@@ -4528,7 +4528,7 @@ function ContractsView({
   today,
   contracts,
   setContracts,
-  onDeleteContract
+  onDeleteContract,
   fields,
   onOpenLightbox,
   onTriggerMessage,

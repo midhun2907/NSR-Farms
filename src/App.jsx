@@ -1337,17 +1337,25 @@ function DashboardView({
 
   const wageStats = fyWages.reduce(
     (acc, w) => {
-      const total = w.menCount * w.menRate + w.womenCount * w.womenRate;
+      const men = Number(w.menCount || 0);
+      const women = Number(w.womenCount || 0);
+      const total = men * Number(w.menRate || 0) + women * Number(w.womenRate || 0);
+
       acc.total += total;
+      acc.men += men;
+      acc.women += women;
+
       if (w.status === 'Pending') {
         acc.pending += total;
         acc.pendingCount += 1;
+        acc.pendingMen += men;
+        acc.pendingWomen += women;
       } else {
         acc.paid += total;
       }
       return acc;
     },
-    { total: 0, paid: 0, pending: 0, pendingCount: 0 }
+    { total: 0, paid: 0, pending: 0, pendingCount: 0, men: 0, women: 0, pendingMen: 0, pendingWomen: 0 }
   );
 
   const farmExpTotal = fyExpenses
@@ -1397,6 +1405,10 @@ function DashboardView({
             {wageStats.pendingCount} unpaid day{wageStats.pendingCount === 1 ? '' : 's'} • Total{' '}
             {formatCurrency(wageStats.total)}
           </p>
+		  <p className="text-[11px] text-slate-600 mt-0.5">
+		  Men: <span className="font-semibold text-slate-800">{wageStats.pendingMen}</span> · Women:{' '}
+		  <span className="font-semibold text-slate-800">{wageStats.pendingWomen}</span>
+		  </p>
         </div>
       </div>
 

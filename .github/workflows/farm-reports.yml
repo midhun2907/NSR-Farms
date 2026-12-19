@@ -1,0 +1,43 @@
+name: Farm Financial Reports
+
+on:
+  schedule:
+    - cron: "30 3 * * *" # 09:00 AM IST daily
+  workflow_dispatch:
+    inputs:
+      force_cadence:
+        description: "Optional override: weekly | bi_monthly | monthly | quarterly | half_yearly | annual | all"
+        required: false
+        default: ""
+      dry_run:
+        description: "Print report without sending email (true/false)"
+        required: false
+        default: "false"
+
+permissions:
+  contents: read
+
+jobs:
+  send-reports:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install PDF generator
+        run: npm install --no-save pdfkit
+
+      - name: Send due reports
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REPORT_FROM_EMAIL: ${{ secrets.REPORT_FROM_EMAIL }}
+          REPORT_TO_EMAIL: ${{ secrets.REPORT_TO_EMAIL }}
+          FORCE_CADENCE: ${{ inputs.force_cadence }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: node scripts/send-farm-reports.mjs

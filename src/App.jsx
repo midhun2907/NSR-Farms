@@ -725,6 +725,23 @@ export default function App() {
   const [syncStatus, setSyncStatus] = useState(supabase ? 'connecting' : 'offline');
   const isHydratingRef = useRef(Boolean(supabase));
   const prevIdsRef = useRef({ wages: [], cocoa: [], expenses: [], employees: [], contracts: [] });
+  const deleteFromSupabase = async (table, id, keyName) => {
+    prevIdsRef.current[keyName] = (prevIdsRef.current[keyName] || []).filter((x) => x !== id);
+    if (!supabase) return;
+    try {
+      setSyncStatus('syncing');
+      const { error } = await supabase.from(table).delete().eq('id', id);
+      if (error) {
+        console.warn(`Supabase delete error (${table}):`, error.message);
+        setSyncStatus('error');
+        return;
+      }
+      setSyncStatus('synced');
+    } catch (err) {
+      console.warn(`Supabase delete failed (${table}):`, err);
+      setSyncStatus('error');
+    }
+  };
 
   useEffect(() => {
     if (!supabase) return;
@@ -1033,6 +1050,7 @@ export default function App() {
                 categories={wageCategories}
                 setCategories={setWageCategories}
                 onOpenPdf={setPdfModal}
+				onDeleteWage={(id) => deleteFromSupabase('wages', id, 'wages')}
               />
             )}
 
@@ -1046,6 +1064,7 @@ export default function App() {
                 setSellers={setSellers}
                 onOpenLightbox={setLightboxImage}
                 onOpenPdf={setPdfModal}
+				onDeleteSale={(id) => deleteFromSupabase('cocoa_sales', id, 'cocoa')}
               />
             )}
 
@@ -1063,6 +1082,7 @@ export default function App() {
                 setHomeCats={setHomeExpCats}
                 onOpenLightbox={setLightboxImage}
                 onOpenPdf={setPdfModal}
+				onDeleteExpense={(id) => deleteFromSupabase('expenses', id, 'expenses')}
               />
             )}
 
@@ -1073,6 +1093,7 @@ export default function App() {
                 setEmployees={setEmployees}
                 onTriggerMessage={setMessageModal}
                 onOpenPdf={setPdfModal}
+				onDeleteEmployee={(id) => deleteFromSupabase('employees', id, 'employees')}
               />
             )}
 
@@ -1085,6 +1106,7 @@ export default function App() {
                 onOpenLightbox={setLightboxImage}
                 onTriggerMessage={setMessageModal}
                 onOpenPdf={setPdfModal}
+				onDeleteContract={(id) => deleteFromSupabase('contracts', id, 'contracts')}
               />
             )}
 
@@ -1510,6 +1532,7 @@ function DailyWagesView({
   selectedFY,
   wages,
   setWages,
+  onDeleteWage
   fields,
   onAddField,
   categories,
@@ -2229,8 +2252,9 @@ function DailyWagesView({
                     </button>
                     {confirmDeleteId === w.id ? (
                       <button
-                        onClick={() => {
-                          setWages((prev) => prev.filter((item) => item.id !== w.id));
+                         onClick={() => {
+							 setWages((prev) => prev.filter((item) => item.id !== w.id));
+							 onDeleteWage?.(w.id);
                           if (editingId === w.id) resetForm();
                           setConfirmDeleteId(null);
                         }}
@@ -2308,6 +2332,7 @@ function CocoaSalesView({
   selectedFY,
   sales,
   setSales,
+  onDeleteSale
   sellers,
   setSellers,
   onOpenLightbox,
@@ -2772,6 +2797,7 @@ function CocoaSalesView({
                         <button
                           onClick={() => {
                             setSales((prev) => prev.filter((item) => item.id !== s.id));
+							onDeleteSale?.(s.id);
                             if (editingId === s.id) resetForm();
                             setConfirmDeleteId(null);
                           }}
@@ -2817,6 +2843,7 @@ function ExpensesView({
   selectedFY,
   expenses,
   setExpenses,
+  onDeleteExpense
   fields,
   onAddField,
   farmCats,
@@ -3356,6 +3383,7 @@ function ExpensesView({
                       <button
                         onClick={() => {
                           setExpenses((prev) => prev.filter((item) => item.id !== e.id));
+						  onDeleteExpense?.(e.id);
                           if (editingId === e.id) {
                             setEditingId(null);
                             setDate(today);
@@ -3408,7 +3436,7 @@ function ExpensesView({
 // ============================================================================
 // 5. EMPLOYEES MODULE (WITH EDIT EMPLOYEE FOLDER + EDIT SALARY & ABSENCE LOGS)
 // ============================================================================
-function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpenPdf }) {
+function EmployeesView({ today, employees, setEmployees, onDeleteEmployee, onTriggerMessage, onOpenPdf }) {
   const [selectedEmpId, setSelectedEmpId] = useState(employees[0]?.id || null);
   const [showNewEmpForm, setShowNewEmpForm] = useState(false);
   const [isEditingEmpFolder, setIsEditingEmpFolder] = useState(false);
@@ -3549,6 +3577,7 @@ function EmployeesView({ today, employees, setEmployees, onTriggerMessage, onOpe
   const handleDeleteEmployeeFolder = (empId) => {
     const remaining = employees.filter((e) => e.id !== empId);
     setEmployees(remaining);
+	onDeleteEmployee?.(empId);
     setSelectedEmpId(remaining[0]?.id || null);
     setIsEditingEmpFolder(false);
     setConfirmDeleteEmpId(null);
@@ -4499,6 +4528,7 @@ function ContractsView({
   today,
   contracts,
   setContracts,
+  onDeleteContract
   fields,
   onOpenLightbox,
   onTriggerMessage,
@@ -4591,6 +4621,7 @@ function ContractsView({
   const handleDeleteContract = (contractId) => {
     const remaining = contracts.filter((c) => c.id !== contractId);
     setContracts(remaining);
+	onDeleteContract?.(contractId);
     setSelectedId(remaining[0]?.id || null);
     setConfirmDeleteContractId(null);
   };

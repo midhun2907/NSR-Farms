@@ -1750,15 +1750,23 @@ function DailyWagesView({
   };
 
   const handleExportPDF = () => {
-    const totalSum = filteredLogs.reduce(
-      (s, w) => s + w.menCount * w.menRate + w.womenCount * w.womenRate,
-      0
-    );
+    const wageSummary = filteredLogs.reduce(
+	(acc, w) => {
+		const men = Number(w?.menCount || 0);
+		const women = Number(w?.womenCount || 0);
+		const total = men * Number(w?.menRate || 0) + women * Number(w?.womenRate || 0);
+		acc.men += men;
+		acc.women += women;
+		acc.total += total;
+		return acc;
+		},
+		{ men: 0, women: 0, total: 0 }
+		);
     const payload = {
       filename: `NSR_Farms_Daily_Wages_${selectedFY}_${filterCategory}.pdf`,
       title: `Daily Wage Workers Report (${selectedFY})`,
       subtitle: `Category: ${filterCategory} | Field: ${filterField} | Status: ${filterStatus}`,
-      summary: `Total Entries: ${filteredLogs.length} | Total Wage Amount: ${formatPdfCurrency(totalSum)}`,
+      summary: `Total Entries: ${filteredLogs.length} | Men: ${wageSummary.men.toLocaleString('en-IN')} | Women: ${wageSummary.women.toLocaleString('en-IN')} | Total Wage Amount: ${formatPdfCurrency(wageSummary.total)}`,
       columns: ['Date', 'Men (Field / Cat / Amt)', 'Women (Field / Cat / Amt)', 'Total', 'Status'],
       rows: filteredLogs.map((w) => {
         const mTot = w.menCount * w.menRate;

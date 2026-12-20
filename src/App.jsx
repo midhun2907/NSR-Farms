@@ -4849,6 +4849,9 @@ function EmployeesView({ today, employees, setEmployees, onDeleteEmployee, onTri
               </div>
             )}
           </div>
+        );
+      })()}
+    </div>
   );
 }
 

@@ -723,29 +723,115 @@ export default function App() {
   const [pdfModal, setPdfModal] = useState(null);
   const [messageModal, setMessageModal] = useState(null);
   const [syncStatus, setSyncStatus] = useState(supabase ? 'connecting' : 'offline');
+  const [cloudRefreshKey, setCloudRefreshKey] = useState(0);
   const isHydratingRef = useRef(Boolean(supabase));
+  const cloudReadyRef = useRef({
+    wages: false,
+    cocoa: false,
+    expenses: false,
+    employees: false,
+    contracts: false,
+    settings: false,
+  });
   const prevIdsRef = useRef({ wages: [], cocoa: [], expenses: [], employees: [], contracts: [] });
+
+  const forceCloudRefresh = () => {
+    if (!supabase) {
+      setSyncStatus('offline');
+      return;
+    }
+    // Prevent stale local data from being uploaded while the cloud snapshot loads.
+    isHydratingRef.current = true;
+    cloudReadyRef.current = {
+      wages: false,
+      cocoa: false,
+      expenses: false,
+      employees: false,
+      contracts: false,
+      settings: false,
+    };
+    setSyncStatus('syncing');
+    setCloudRefreshKey((value) => value + 1);
+  };
   const deleteFromSupabase = async (table, id, keyName) => {
+    if (!supabase) {
+      setSyncStatus('offline');
+      return;
+    }
+
+    // Remove this ID from the pending-diff baseline immediately so the
+    // background upsert cannot re-create a row while the delete is in flight.
     prevIdsRef.current[keyName] = (prevIdsRef.current[keyName] || []).filter((x) => x !== id);
-    if (!supabase) return;
+
     try {
       setSyncStatus('syncing');
-      const { error } = await supabase.from(table).delete().eq('id', id);
-      if (error) {
-        console.warn(`Supabase delete error (${table}):`, error.message);
+
+      // Request the deleted ID back. A successful HTTP response with no
+      // returned row can indicate that RLS prevented the delete or the ID
+      // was already absent; don't report that as a confirmed deletion.
+      const { data, error } = await supabase
+        .from(table)
+        .delete()
+        .eq('id', id)
+        .select('id');
+
+      if (error) throw error;
+
+      if (!Array.isArray(data) || data.length === 0) {
+        console.warn(`Supabase delete did not remove a row from ${table} for id:`, id);
         setSyncStatus('error');
+        // Refresh the UI from the cloud so it reflects the actual server state.
+        forceCloudRefresh();
         return;
       }
-      setSyncStatus('synced');
+
+      // Re-fetch every module from Supabase after a delete. This updates the
+      // UI, localStorage and ID baselines from the authoritative cloud state.
+      forceCloudRefresh();
     } catch (err) {
       console.warn(`Supabase delete failed (${table}):`, err);
       setSyncStatus('error');
+      // Do not silently keep a potentially misleading local view.
+      forceCloudRefresh();
     }
   };
 
   useEffect(() => {
     if (!supabase) return;
     let active = true;
+    isHydratingRef.current = true;
+    cloudReadyRef.current = {
+      wages: false,
+      cocoa: false,
+      expenses: false,
+      employees: false,
+      contracts: false,
+      settings: false,
+    };
+
+    const hydrateTable = (result, tableName, mapper, setter, storageKey, readyKey) => {
+      if (result.error) {
+        console.warn(`Supabase read error (${tableName}):`, result.error.message);
+        return false;
+      }
+      try {
+        // Empty cloud results are authoritative and must clear stale local cache.
+        const rows = (result.data || []).map(mapper);
+        setter(rows);
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(rows));
+        } catch (storageError) {
+          console.warn(`Local cache update failed (${storageKey}):`, storageError);
+        }
+        prevIdsRef.current[readyKey] = (result.data || []).map((row) => row.id);
+        cloudReadyRef.current[readyKey] = true;
+        return true;
+      } catch (mappingError) {
+        console.warn(`Supabase data mapping error (${tableName}):`, mappingError);
+        return false;
+      }
+    };
+
     (async () => {
       try {
         setSyncStatus('syncing');
@@ -759,38 +845,20 @@ export default function App() {
         ]);
 
         if (!active) return;
-        const firstErr = wRes.error || cRes.error || eRes.error || empRes.error || conRes.error || setRes.error;
-        if (firstErr) {
-          console.warn('Supabase read error:', firstErr.message);
-          setSyncStatus('error');
-          isHydratingRef.current = false;
-          return;
-        }
 
-        const nextWages = (wRes.data || []).map(mapWageFromDb);
-        const nextCocoa = (cRes.data || []).map(mapCocoaFromDb);
-        const nextExpenses = (eRes.data || []).map(mapExpenseFromDb);
-        const nextEmployees = (empRes.data || []).map(mapEmployeeFromDb);
-        const nextContracts = (conRes.data || []).map(mapContractFromDb);
+        const tableResults = [
+          hydrateTable(wRes, 'wages', mapWageFromDb, setWages, 'nsr_wages', 'wages'),
+          hydrateTable(cRes, 'cocoa_sales', mapCocoaFromDb, setCocoaSales, 'nsr_cocoa_sales', 'cocoa'),
+          hydrateTable(eRes, 'expenses', mapExpenseFromDb, setExpenses, 'nsr_expenses', 'expenses'),
+          hydrateTable(empRes, 'employees', mapEmployeeFromDb, setEmployees, 'nsr_employees', 'employees'),
+          hydrateTable(conRes, 'contracts', mapContractFromDb, setContracts, 'nsr_contracts', 'contracts'),
+        ];
 
-        setWages(nextWages);
-        setCocoaSales(nextCocoa);
-        setExpenses(nextExpenses);
-        setEmployees(nextEmployees);
-        setContracts(nextContracts);
-
-        try {
-          localStorage.setItem('nsr_wages', JSON.stringify(nextWages));
-          localStorage.setItem('nsr_cocoa_sales', JSON.stringify(nextCocoa));
-          localStorage.setItem('nsr_expenses', JSON.stringify(nextExpenses));
-          localStorage.setItem('nsr_employees', JSON.stringify(nextEmployees));
-          localStorage.setItem('nsr_contracts', JSON.stringify(nextContracts));
-        } catch (e) {
-          console.warn('Storage sync warning:', e);
-        }
-
-        if (setRes.data && setRes.data.length > 0) {
-          setRes.data.forEach((row) => {
+        if (setRes.error) {
+          console.warn('Supabase read error (app_settings):', setRes.error.message);
+        } else {
+          cloudReadyRef.current.settings = true;
+          (setRes.data || []).forEach((row) => {
             if (row.key === 'fields' && Array.isArray(row.value)) setFields(row.value);
             if (row.key === 'wageCategories' && Array.isArray(row.value)) setWageCategories(row.value);
             if (row.key === 'sellers' && Array.isArray(row.value)) setSellers(row.value);
@@ -799,25 +867,20 @@ export default function App() {
           });
         }
 
-        prevIdsRef.current = {
-          wages: (wRes.data || []).map((r) => r.id),
-          cocoa: (cRes.data || []).map((r) => r.id),
-          expenses: (eRes.data || []).map((r) => r.id),
-          employees: (empRes.data || []).map((r) => r.id),
-          contracts: (conRes.data || []).map((r) => r.id),
-        };
-        setSyncStatus('synced');
+        const allReadsSucceeded = tableResults.every(Boolean) && !setRes.error;
+        setSyncStatus(allReadsSucceeded ? 'synced' : 'error');
       } catch (err) {
-        console.warn('Supabase connection fallback to offline cache:', err);
+        console.warn('Supabase hydration failed; retaining local cache for tables that could not be read:', err);
         if (active) setSyncStatus('error');
       } finally {
         if (active) isHydratingRef.current = false;
       }
     })();
+
     return () => {
       active = false;
     };
-  }, []);
+  }, [cloudRefreshKey]);
 
   useEffect(() => {
     try {
@@ -854,6 +917,9 @@ export default function App() {
         setSyncStatus('syncing');
 
         const syncTable = async (table, items, mapper, keyName) => {
+          // Never upload local fallback/sample data unless this table was
+          // successfully read from Supabase during the current hydration.
+          if (!cloudReadyRef.current[keyName]) return;
           const currentIds = items.map((i) => i.id);
           const deletedIds = (prevIdsRef.current[keyName] || []).filter((id) => !currentIds.includes(id));
           if (deletedIds.length > 0) {
@@ -873,18 +939,22 @@ export default function App() {
         await syncTable('employees', employees, mapEmployeeToDb, 'employees');
         await syncTable('contracts', contracts, mapContractToDb, 'contracts');
 
-        await supabase.from('app_settings').upsert(
-          [
-            { key: 'fields', value: fields },
-            { key: 'wageCategories', value: wageCategories },
-            { key: 'sellers', value: sellers },
-            { key: 'farmExpCats', value: farmExpCats },
-            { key: 'homeExpCats', value: homeExpCats },
-          ],
-          { onConflict: 'key' }
-        );
+        if (cloudReadyRef.current.settings) {
+          const { error: settingsSyncError } = await supabase.from('app_settings').upsert(
+            [
+              { key: 'fields', value: fields },
+              { key: 'wageCategories', value: wageCategories },
+              { key: 'sellers', value: sellers },
+              { key: 'farmExpCats', value: farmExpCats },
+              { key: 'homeExpCats', value: homeExpCats },
+            ],
+            { onConflict: 'key' }
+          );
+          if (settingsSyncError) throw settingsSyncError;
+        }
 
-        setSyncStatus('synced');
+        const allCloudReadsReady = Object.values(cloudReadyRef.current).every(Boolean);
+        setSyncStatus(allCloudReadsReady ? 'synced' : 'error');
       } catch (err) {
         console.warn('Supabase background sync error:', err);
         setSyncStatus('error');
@@ -1122,6 +1192,7 @@ export default function App() {
                 expenses={expenses}
                 employees={employees}
                 contracts={contracts}
+                onForceCloudRefresh={forceCloudRefresh}
                 onRestoreBackup={(data) => {
                   if (Array.isArray(data.fields)) setFields(data.fields);
                   if (Array.isArray(data.wageCategories)) setWageCategories(data.wageCategories);
@@ -5655,6 +5726,7 @@ function MoreView({
   expenses,
   employees,
   contracts,
+  onForceCloudRefresh,
   onRestoreBackup,
   onResetDemo,
 }) {
@@ -5743,6 +5815,13 @@ function MoreView({
             <input type="file" accept=".json,application/json" onChange={handleImportJSON} className="hidden" />
           </label>
         </div>
+
+        <button
+          onClick={onForceCloudRefresh}
+          className="w-full py-2.5 px-3 bg-indigo-700 text-white rounded-xl text-xs font-bold shadow text-center"
+        >
+          Force Refresh from Supabase
+        </button>
 
         <button
           onClick={onResetDemo}
